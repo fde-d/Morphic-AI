@@ -2,12 +2,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ClassifiedEmail } from "../spine/types.js";
 import { buildInbox } from "./state.js";
 import { ApiError, getEmails, postSync } from "./api.js";
+import { applyViewSpec } from "../viewspec/apply.js";
+import { MockGenerator } from "../viewspec/mock-generator.js";
+import type { ViewSpec } from "../viewspec/types.js";
 import { ActionCard } from "./components/ActionCard.js";
+import { CustomView } from "./components/CustomView.js";
 import { EverythingElse } from "./components/EverythingElse.js";
 import { NLBar } from "./components/NLBar.js";
 import { EmptyState } from "./components/EmptyState.js";
 import { SkeletonCard } from "./components/SkeletonCard.js";
 import { StatusBanner } from "./components/StatusBanner.js";
+
+// Deterministic, keyless generator reshapes the inbox instantly in the browser
+// for common instructions. The server-side ClaudeGenerator (T6) will take over
+// the long tail; this proves the malleable loop end to end with no round trip.
+const generator = new MockGenerator();
 
 // App shell. Reads the classified spine from the API (npm run server), triages
 // it into the queue + escape hatch, and lets the user pull new mail (POST
@@ -21,6 +30,8 @@ export function App() {
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [nlNote, setNlNote] = useState<string | null>(null);
+  // Active generated view; null => the default action queue.
+  const [viewSpec, setViewSpec] = useState<ViewSpec | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -51,15 +62,33 @@ export function App() {
   }
 
   const inbox = useMemo(() => buildInbox(emails), [emails]);
+  // The generated view, recomputed as mail/spec change. Only used when a spec
+  // is active; the default queue path is untouched.
+  const view = useMemo(
+    () => (viewSpec ? applyViewSpec(viewSpec, emails) : null),
+    [viewSpec, emails],
+  );
 
   // Optimistic local removal — real Gmail write-back (archive/snooze) is T7.
   function resolve(id: string) {
     setEmails((prev) => prev.filter((e) => e.id !== id));
   }
 
-  function onInstruction(_text: string) {
-    // View-spec generation is T6; keep the current view and say so, never blank.
-    setNlNote("Couldn't build that view yet — showing your action queue.");
+  async function onInstruction(text: string) {
+    const spec = await generator.generate(text);
+    if (spec) {
+      setViewSpec(spec);
+      setNlNote(null);
+    } else {
+      // Couldn't map the instruction to a view — keep the current one, say so,
+      // never blank the screen (design decision 4).
+      setNlNote("Couldn't build that view yet — showing your action queue.");
+    }
+  }
+
+  function backToQueue() {
+    setViewSpec(null);
+    setNlNote(null);
   }
 
   const neverSynced = status === "ready" && emails.length === 0 && !syncedAt;
@@ -101,6 +130,13 @@ export function App() {
             <SkeletonCard />
             <SkeletonCard />
           </>
+        ) : view && status === "ready" ? (
+          <CustomView
+            view={view}
+            onResolve={resolve}
+            onOpen={() => {}}
+            onBackToQueue={backToQueue}
+          />
         ) : neverSynced ? (
           <div className="empty" role="status">
             <div className="empty__check" aria-hidden="true">

@@ -429,3 +429,56 @@ body {
     animation: none;
   }
 }
+
+/* ---- custom (generated) view — T6 malleable inbox ---- */
+.customview__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.customview__title {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.customview__count {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+.customview__back {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--accent-ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.customview__group {
+  margin-bottom: 18px;
+}
+.customview__grouphead {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.customview__empty {
+  padding: 20px 12px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+/* Table layout hint: denser cards, tighter grouping. Board/calendar refine later. */
+.customview--table .card {
+  padding: 10px 12px;
+}

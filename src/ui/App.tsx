@@ -6,6 +6,7 @@ import { ApiError, getEmails, postAction, postSync, postViewSpec, type ActionKin
 import { applyViewSpec } from "../viewspec/apply.js";
 import { MockGenerator } from "../viewspec/mock-generator.js";
 import type { ViewSpec } from "../viewspec/types.js";
+import { clearViewSpec, loadViewSpec, saveViewSpec } from "./view-persistence.js";
 import { ActionCard } from "./components/ActionCard.js";
 import { CustomView } from "./components/CustomView.js";
 import { EverythingElse } from "./components/EverythingElse.js";
@@ -31,8 +32,9 @@ export function App() {
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [nlNote, setNlNote] = useState<string | null>(null);
-  // Active generated view; null => the default action queue.
-  const [viewSpec, setViewSpec] = useState<ViewSpec | null>(null);
+  // Active generated view; null => the default action queue. Restored from
+  // localStorage so a reshaped inbox survives a reload (T6 cache).
+  const [viewSpec, setViewSpec] = useState<ViewSpec | null>(() => loadViewSpec());
   // Transient message when a write action fails and we roll back.
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -102,12 +104,18 @@ export function App() {
     if (email) window.open(`https://mail.google.com/mail/#all/${email.threadId}`, "_blank", "noopener");
   }
 
+  // Apply and persist a generated view so it survives a reload (T6 cache).
+  function applySpec(spec: ViewSpec) {
+    setViewSpec(spec);
+    saveViewSpec(spec);
+    setNlNote(null);
+  }
+
   async function onInstruction(text: string) {
     // Mock first: common instructions reshape instantly with no round trip.
     const local = await generator.generate(text);
     if (local) {
-      setViewSpec(local);
-      setNlNote(null);
+      applySpec(local);
       return;
     }
     // Long tail: ask the server LLM (T6). Show progress so the tap feels alive.
@@ -115,8 +123,7 @@ export function App() {
     try {
       const spec = await postViewSpec(text);
       if (spec) {
-        setViewSpec(spec);
-        setNlNote(null);
+        applySpec(spec);
       } else {
         // Couldn't map the instruction to a view — keep the current one, say so,
         // never blank the screen (design decision 4).
@@ -129,6 +136,7 @@ export function App() {
 
   function backToQueue() {
     setViewSpec(null);
+    clearViewSpec();
     setNlNote(null);
   }
 

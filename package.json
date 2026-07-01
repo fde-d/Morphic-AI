@@ -12,10 +12,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval": "tsx src/eval/run.ts",
-    "eval:mock": "tsx src/eval/run.ts --mock"
+    "eval:mock": "tsx src/eval/run.ts --mock",
+    "gmail:auth": "tsx src/ingest/gmail/authorize.ts",
+    "gmail:poll": "tsx src/ingest/gmail/poll-once.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
+    "googleapis": "^173.0.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "zod": "^3.23.8"

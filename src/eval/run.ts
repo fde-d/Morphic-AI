@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { loadDotEnv } from "../env.js";
 import { loadCorpus } from "./corpus.js";
 import { computeMetrics, type EvalCase } from "./metrics.js";
 import { MockClassifier } from "../classify/mock-classifier.js";
@@ -51,6 +52,7 @@ function pct(n: number): string {
 }
 
 async function main(): Promise<void> {
+  loadDotEnv();
   const here = dirname(fileURLToPath(import.meta.url));
   const args = parseArgs(process.argv.slice(2), here);
   const { classifier, label } = pickClassifier(args.mock);

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Gmail Triage">
+  <rect width="512" height="512" rx="112" fill="#1a73e8"/>
+  <path d="M148 196v130h44v-80l64 52 64-52v80h44V196l-108 86z" fill="#fff"/>
+  <circle cx="256" cy="150" r="26" fill="#fff"/>
+</svg>

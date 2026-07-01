@@ -1,5 +1,5 @@
 import type { ClassifiedEmail } from "../../spine/types.js";
-import { actionTypeLabel, bandDisplay, duePill, importanceLabel } from "../format.js";
+import { actionTypeLabel, bandDisplay, confidencePct, duePill, importanceLabel } from "../format.js";
 
 // The core screen's atom. Every card carries its own trust display — a one-line
 // "why flagged" + a confidence dot with text (never color-only) — so the user
@@ -18,7 +18,12 @@ export function ActionCard({ email, onDone, onSnooze, onOpen, readOnly = false }
   const { from, subject, classification } = email;
   const pill = duePill(classification.dueDate);
   const band = bandDisplay(email.band);
+  const pct = confidencePct(classification.confidence);
   const chip = actionTypeLabel(classification.actionType);
+  // Borderline calls become a "tap to check" button that opens the real email,
+  // so an unsure verdict is one tap from verification (T9 trust). Read-only
+  // (Everything-else) cards have no open handler, so they stay static.
+  const canCheck = band.actionable && !readOnly && Boolean(onOpen);
 
   return (
     <article className="card" aria-label={`Email from ${from.name}: ${subject}`}>
@@ -43,10 +48,21 @@ export function ActionCard({ email, onDone, onSnooze, onOpen, readOnly = false }
 
       <div className="card__meta">
         {chip && <span className="chip">{chip}</span>}
-        <span className={`conf conf--${band.tone}`}>
-          <span className="conf__dot" aria-hidden="true" />
-          {band.label}
-        </span>
+        {canCheck ? (
+          <button
+            className={`conf conf--${band.tone} conf--tap`}
+            onClick={() => onOpen?.(email.id)}
+            aria-label={`${band.label}, ${pct} confident — check this email in Gmail`}
+          >
+            <span className="conf__dot" aria-hidden="true" />
+            {band.label} · {pct} — tap to check
+          </button>
+        ) : (
+          <span className={`conf conf--${band.tone}`}>
+            <span className="conf__dot" aria-hidden="true" />
+            {band.label} · {pct}
+          </span>
+        )}
       </div>
 
       <p className="card__why">

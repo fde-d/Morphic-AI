@@ -18,10 +18,15 @@ export interface SpineSnapshot {
 
 export interface SpineStore {
   all(): ClassifiedEmail[];
+  get(id: string): ClassifiedEmail | undefined;
   cursor(): string | undefined;
   syncedAt(): string | undefined;
   // Insert or replace by message id. Returns how many were newly added.
   upsert(emails: readonly ClassifiedEmail[]): { added: number };
+  // Drop an email from the spine (T7 archive/done). Returns whether it existed.
+  remove(id: string): boolean;
+  // Snooze an email until `until` (ISO). Returns whether it existed.
+  setSnooze(id: string, until: string): boolean;
   setCursor(cursor: string): void;
   markSynced(at?: string): void;
 }
@@ -41,6 +46,9 @@ export class InMemorySpineStore implements SpineStore {
   all(): ClassifiedEmail[] {
     return [...this.byId.values()];
   }
+  get(id: string): ClassifiedEmail | undefined {
+    return this.byId.get(id);
+  }
   cursor(): string | undefined {
     return this._cursor;
   }
@@ -55,6 +63,17 @@ export class InMemorySpineStore implements SpineStore {
       this.byId.set(e.id, e);
     }
     return { added };
+  }
+
+  remove(id: string): boolean {
+    return this.byId.delete(id);
+  }
+
+  setSnooze(id: string, until: string): boolean {
+    const e = this.byId.get(id);
+    if (!e) return false;
+    this.byId.set(id, { ...e, snoozedUntil: until });
+    return true;
   }
 
   setCursor(cursor: string): void {
@@ -81,6 +100,9 @@ export class JsonFileSpineStore implements SpineStore {
   all(): ClassifiedEmail[] {
     return this.mem.all();
   }
+  get(id: string): ClassifiedEmail | undefined {
+    return this.mem.get(id);
+  }
   cursor(): string | undefined {
     return this.mem.cursor();
   }
@@ -92,6 +114,16 @@ export class JsonFileSpineStore implements SpineStore {
     const r = this.mem.upsert(emails);
     this.save();
     return r;
+  }
+  remove(id: string): boolean {
+    const existed = this.mem.remove(id);
+    if (existed) this.save();
+    return existed;
+  }
+  setSnooze(id: string, until: string): boolean {
+    const existed = this.mem.setSnooze(id, until);
+    if (existed) this.save();
+    return existed;
   }
   setCursor(cursor: string): void {
     this.mem.setCursor(cursor);

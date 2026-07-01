@@ -4,10 +4,12 @@ import { GmailAuthError } from "./errors.js";
 
 type OAuthClient = InstanceType<typeof google.auth.OAuth2>;
 
-// Read-only for v1 (design open question 1): surface what needs a reply, the user
-// replies in Gmail. Write actions (archive/snooze/draft) are T7 and require the
-// heavier write scope + CASA review.
-export const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"];
+// gmail.modify (T7): read mail + change labels (archive = remove INBOX). It does
+// NOT allow permanent delete or settings changes — the least scope that covers
+// the write actions. Ships with heavier CASA review (design T10); re-run
+// `npm run gmail:auth` after this change to mint a token with the new scope, or
+// Gmail write-backs 403 (surfaced as a reconnect prompt).
+export const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.modify"];
 
 function readEnv() {
   const clientId = process.env.GOOGLE_CLIENT_ID;

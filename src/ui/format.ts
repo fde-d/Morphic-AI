@@ -45,6 +45,9 @@ function shortDate(ms: number): string {
 export interface BandDisplay {
   tone: "high" | "medium" | "low";
   label: string;
+  // Borderline calls (medium/low) invite the user to verify by opening the real
+  // email — the card wires this into a "tap to check" affordance (design Pass-3).
+  actionable: boolean;
 }
 
 // The confidence dot + its always-present text (never color-only). Borderline
@@ -52,12 +55,20 @@ export interface BandDisplay {
 export function bandDisplay(band: ConfidenceBand): BandDisplay {
   switch (band) {
     case "high":
-      return { tone: "high", label: "High confidence" };
+      return { tone: "high", label: "High confidence", actionable: false };
     case "medium":
-      return { tone: "medium", label: "Not sure — tap to check" };
+      return { tone: "medium", label: "Not sure", actionable: true };
     case "low":
-      return { tone: "low", label: "Low confidence — tap to check" };
+      return { tone: "low", label: "Low confidence", actionable: true };
   }
+}
+
+// The exact classifier certainty as a percent, e.g. 0.72 → "72%". Shown next to
+// the band so a user sanity-checking a call sees the real number, not just the
+// coarse bucket (T9 trust). Clamped to 0..100.
+export function confidencePct(score: number): string {
+  const pct = Math.round(Math.min(1, Math.max(0, score)) * 100);
+  return `${pct}%`;
 }
 
 // Sender importance tag. Audience-adaptive label set (design decision 6) is not

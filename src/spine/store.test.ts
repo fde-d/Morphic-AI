@@ -57,4 +57,20 @@ describe("InMemorySpineStore", () => {
     expect(restored.all()).toHaveLength(1);
     expect(restored.cursor()).toBe("42");
   });
+
+  it("remove drops an email and reports whether it existed", () => {
+    const store = new InMemorySpineStore();
+    store.upsert([make("a"), make("b")]);
+    expect(store.remove("a")).toBe(true);
+    expect(store.remove("a")).toBe(false); // already gone
+    expect(store.all().map((e) => e.id)).toEqual(["b"]);
+  });
+
+  it("setSnooze stamps snoozedUntil, or reports a miss", () => {
+    const store = new InMemorySpineStore();
+    store.upsert([make("a")]);
+    expect(store.setSnooze("a", "2026-07-02T08:00:00Z")).toBe(true);
+    expect(store.get("a")?.snoozedUntil).toBe("2026-07-02T08:00:00Z");
+    expect(store.setSnooze("missing", "2026-07-02T08:00:00Z")).toBe(false);
+  });
 });

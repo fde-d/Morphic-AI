@@ -14,7 +14,9 @@
     "eval": "tsx src/eval/run.ts",
     "eval:mock": "tsx src/eval/run.ts --mock",
     "gmail:auth": "tsx src/ingest/gmail/authorize.ts",
-    "gmail:poll": "tsx src/ingest/gmail/poll-once.ts"
+    "gmail:poll": "tsx src/ingest/gmail/poll-once.ts",
+    "sync": "tsx src/pipeline/sync-cli.ts",
+    "server": "tsx src/server/server.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

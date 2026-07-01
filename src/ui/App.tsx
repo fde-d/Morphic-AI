@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ClassifiedEmail } from "../spine/types.js";
 import { buildInbox } from "./state.js";
-import { demoEmails } from "./fixtures.js";
+import { ApiError, getEmails, postSync } from "./api.js";
 import { ActionCard } from "./components/ActionCard.js";
 import { EverythingElse } from "./components/EverythingElse.js";
 import { NLBar } from "./components/NLBar.js";
@@ -9,47 +9,67 @@ import { EmptyState } from "./components/EmptyState.js";
 import { SkeletonCard } from "./components/SkeletonCard.js";
 import { StatusBanner } from "./components/StatusBanner.js";
 
-// Sync status drives which shell state the user sees. Real ingest (T1) will set
-// these from the Gmail poller; today they are simulated so every design state
-// (first sync, reconnect, caught-up) is reachable in the running app.
-type Status = "loading" | "reconnect" | "ready";
+// App shell. Reads the classified spine from the API (npm run server), triages
+// it into the queue + escape hatch, and lets the user pull new mail (POST
+// /api/sync). Gmail auth loss (401) surfaces the reconnect banner rather than
+// stale silence.
+type Status = "loading" | "reconnect" | "error" | "ready";
 
 export function App() {
   const [status, setStatus] = useState<Status>("loading");
   const [emails, setEmails] = useState<ClassifiedEmail[]>([]);
+  const [syncedAt, setSyncedAt] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [nlNote, setNlNote] = useState<string | null>(null);
 
-  // Simulate the first Gmail sync: skeletons briefly, then the queue.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setEmails(demoEmails);
+  const load = useCallback(async () => {
+    try {
+      const data = await getEmails();
+      setEmails(data.emails);
+      setSyncedAt(data.syncedAt);
       setStatus("ready");
-    }, 700);
-    return () => clearTimeout(t);
+    } catch (err) {
+      setStatus(err instanceof ApiError && err.status === 401 ? "reconnect" : "error");
+    }
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function sync() {
+    setSyncing(true);
+    setNlNote(null);
+    try {
+      await postSync();
+      await load();
+    } catch (err) {
+      setStatus(err instanceof ApiError && err.status === 401 ? "reconnect" : "error");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   const inbox = useMemo(() => buildInbox(emails), [emails]);
 
-  // Optimistic local removal — real Gmail write actions (archive/snooze) are T7.
+  // Optimistic local removal — real Gmail write-back (archive/snooze) is T7.
   function resolve(id: string) {
     setEmails((prev) => prev.filter((e) => e.id !== id));
   }
 
   function onInstruction(_text: string) {
-    // View-spec generation is T6; until then, keep the current view and say so.
+    // View-spec generation is T6; keep the current view and say so, never blank.
     setNlNote("Couldn't build that view yet — showing your action queue.");
   }
+
+  const neverSynced = status === "ready" && emails.length === 0 && !syncedAt;
 
   return (
     <div className="app">
       <header className="topbar">
         <h1 className="topbar__title">Triage</h1>
-        <button
-          className="topbar__sim"
-          onClick={() => setStatus((s) => (s === "reconnect" ? "ready" : "reconnect"))}
-          title="Demo: toggle the Gmail-disconnected state"
-        >
-          {status === "reconnect" ? "Connected" : "Simulate disconnect"}
+        <button className="topbar__sim" onClick={sync} disabled={syncing || status === "loading"}>
+          {syncing ? "Syncing…" : "Sync inbox"}
         </button>
       </header>
 
@@ -63,7 +83,15 @@ export function App() {
         </p>
       )}
 
-      {status === "reconnect" && <StatusBanner onReconnect={() => setStatus("ready")} />}
+      {status === "reconnect" && <StatusBanner onReconnect={() => void load()} />}
+      {status === "error" && (
+        <div className="banner" role="alert">
+          <span className="banner__text">Couldn't reach the sync service. Is `npm run server` running?</span>
+          <button className="banner__btn" onClick={() => void load()}>
+            Retry
+          </button>
+        </div>
+      )}
 
       <main className="queue">
         {status === "loading" ? (
@@ -73,7 +101,15 @@ export function App() {
             <SkeletonCard />
             <SkeletonCard />
           </>
-        ) : inbox.queue.length === 0 ? (
+        ) : neverSynced ? (
+          <div className="empty" role="status">
+            <div className="empty__check" aria-hidden="true">
+              ✉
+            </div>
+            <h2 className="empty__title">Nothing synced yet</h2>
+            <p className="empty__sub">Tap “Sync inbox” to pull and triage your Gmail.</p>
+          </div>
+        ) : inbox.queue.length === 0 && status === "ready" ? (
           <EmptyState />
         ) : (
           inbox.queue.map((email) => (

@@ -26,6 +26,13 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    // The API server (npm run server) serves the classified spine; proxy /api
+    // to it so the dev app is same-origin (no CORS).
+    proxy: {
+      "/api": "http://localhost:8787",
+    },
+  },
   test: {
     environment: "jsdom",
     globals: true,

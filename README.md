@@ -4,8 +4,6 @@ AI action triage for Gmail. Surfaces only the emails you owe a reply or action o
 keeps the rest one tap away, and lets an agent reshape the view. Students are the
 launch beachhead; the tool is generic to any Gmail user.
 
-Full plan: [docs/gstack/design.md](docs/gstack/design.md).
-
 ## Status
 
 Foundation slice (the classifier core — built first because it's the whole game):
@@ -44,7 +42,6 @@ product is built around: change the classifier, run `npm run eval`, read the num
 | `src/classify/` | Include-only prefilter + Claude classifier (+ deterministic mock) |
 | `src/eval/` | Corpus loader, recall/precision metrics, `npm run eval` CLI |
 | `eval/` | Frozen labeled corpus |
-| `docs/gstack/` | Plan, architecture, QA test plan |
 
 ## Key invariants
 

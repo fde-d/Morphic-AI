@@ -4,6 +4,8 @@ AI action triage for Gmail. Surfaces only the emails you owe a reply or action o
 keeps the rest one tap away, and lets an agent reshape the view. Students are the
 launch beachhead; the tool is generic to any Gmail user.
 
+Planning and design: [docs/planning/](docs/planning/).
+
 ## Status
 
 Foundation slice (the classifier core — built first because it's the whole game):

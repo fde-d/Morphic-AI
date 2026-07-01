@@ -81,8 +81,20 @@ export interface EmailMeta {
 export interface ClassifiedEmail extends EmailMeta {
   classification: Classification;
   band: ConfidenceBand;
+  // ISO time this email is snoozed until, if the user snoozed it (T7). While set
+  // and in the future, the email is hidden from every view and re-surfaces on
+  // its own once the time passes — Gmail has no native snooze, so this is our
+  // own layer over the spine, not a Gmail write.
+  snoozedUntil?: string;
 }
 
 export function toClassifiedEmail(meta: EmailMeta, classification: Classification): ClassifiedEmail {
   return { ...meta, classification, band: bandFor(classification.confidence) };
+}
+
+// Is this email currently snoozed (snoozedUntil set and still in the future)?
+export function isSnoozed(email: ClassifiedEmail, now: Date = new Date()): boolean {
+  if (!email.snoozedUntil) return false;
+  const t = Date.parse(email.snoozedUntil);
+  return !Number.isNaN(t) && t > now.getTime();
 }

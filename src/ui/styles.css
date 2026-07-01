@@ -119,6 +119,11 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
 }
+.nlnote--warn {
+  color: var(--red);
+  background: var(--red-tint);
+  border-color: #f5c6c0;
+}
 .nlnote__x {
   border: none;
   background: transparent;

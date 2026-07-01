@@ -8,12 +8,13 @@ import { ActionCard } from "./ActionCard.js";
 // the user always has a way home (design decision 4 / T1 safety).
 interface Props {
   view: ViewModel;
-  onResolve: (id: string) => void;
+  onDone: (id: string) => void;
+  onSnooze: (id: string) => void;
   onOpen: (id: string) => void;
   onBackToQueue: () => void;
 }
 
-export function CustomView({ view, onResolve, onOpen, onBackToQueue }: Props) {
+export function CustomView({ view, onDone, onSnooze, onOpen, onBackToQueue }: Props) {
   const showHeaders = view.groups.length > 1 || view.groups[0]?.key !== "all";
 
   return (
@@ -42,8 +43,8 @@ export function CustomView({ view, onResolve, onOpen, onBackToQueue }: Props) {
               <ActionCard
                 key={email.id}
                 email={email}
-                onDone={onResolve}
-                onSnooze={onResolve}
+                onDone={onDone}
+                onSnooze={onSnooze}
                 onOpen={onOpen}
               />
             ))}

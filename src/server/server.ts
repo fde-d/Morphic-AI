@@ -6,13 +6,22 @@ import { GmailAuthError } from "../ingest/gmail/errors.js";
 import { buildGenerator } from "../viewspec/build-generator.js";
 import { buildWriter } from "../actions/build-writer.js";
 import { ActionError, ActionRequest, applyAction } from "../actions/apply.js";
+import { JsonFileNotifyState } from "../notify/state.js";
+import { buildNotifier, vapidPublicKey } from "../notify/build-notifier.js";
+import { pushNewActions, sendDigestIfDue, sendDigestNow } from "../notify/notify.js";
+import { digestHourFrom } from "../notify/schedule.js";
+import { PushSubscriptionJson } from "../notify/types.js";
 
 // Minimal API the PWA reads from (design: the app renders the classified spine).
 // Routes:
-//   GET  /api/emails    → the current spine snapshot
-//   POST /api/sync      → pull + classify new mail, then return the counts
-//   POST /api/viewspec  → NL instruction → generated view-spec (T6, LLM long tail)
-//   POST /api/action    → archive/done/snooze a queued email (T7 write-back)
+//   GET  /api/emails          → the current spine snapshot
+//   POST /api/sync            → pull + classify new mail, then return the counts
+//   POST /api/viewspec        → NL instruction → generated view-spec (T6, LLM long tail)
+//   POST /api/action          → archive/done/snooze a queued email (T7 write-back)
+//   GET  /api/push/key        → VAPID public key, or null when push isn't configured (T8)
+//   POST /api/push/subscribe  → store a browser push subscription (T8)
+//   POST /api/push/unsubscribe→ drop a subscription by endpoint (T8)
+//   POST /api/digest          → send the daily digest now (T8 manual trigger)
 // The Vite dev server proxies /api here, so no CORS config is needed in dev; we
 // still send permissive headers for standalone use.
 
@@ -24,6 +33,12 @@ const generator = buildGenerator();
 // Gmail writer for T7 actions. Real when a refresh token is present, else a
 // no-op mock (see buildWriter) so local dogfooding never mutates a mailbox.
 const writer = buildWriter();
+// T8 notify: subscriptions + already-pushed ids live in their own small state
+// file; the notifier is real Web Push only when VAPID keys are configured.
+const notifyState = new JsonFileNotifyState("data/notify.json");
+const notifier = buildNotifier(notifyState);
+const notifyDeps = { store: deps.store, state: notifyState, notifier };
+const DIGEST_HOUR = digestHourFrom();
 const PORT = Number(process.env.PORT ?? "8787");
 
 const server = createServer((req, res) => {
@@ -46,7 +61,34 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "POST" && url.pathname === "/api/sync") {
     const result = await syncOnce(deps);
-    return sendJson(res, 200, { ...result, total: deps.store.all().length });
+    // Instant channel: buzz for any newly classified high-confidence action.
+    // Notify failures propagate as a 500 only if the notifier itself throws;
+    // WebPushNotifier swallows per-endpoint delivery errors by design.
+    const notified = await pushNewActions(notifyDeps);
+    return sendJson(res, 200, { ...result, notified, total: deps.store.all().length });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/push/key") {
+    return sendJson(res, 200, { key: vapidPublicKey() });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/push/subscribe") {
+    const parsed = PushSubscriptionJson.safeParse(await readJson(req));
+    if (!parsed.success) return sendJson(res, 400, { error: "bad subscription" });
+    const added = notifyState.addSubscription(parsed.data);
+    return sendJson(res, 200, { added });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/push/unsubscribe") {
+    const body = (await readJson(req)) as { endpoint?: unknown } | null;
+    const endpoint = typeof body?.endpoint === "string" ? body.endpoint : "";
+    if (!endpoint) return sendJson(res, 400, { error: "endpoint required" });
+    return sendJson(res, 200, { removed: notifyState.removeSubscription(endpoint) });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/digest") {
+    const digest = await sendDigestNow(notifyDeps);
+    return sendJson(res, 200, { digest });
   }
 
   if (req.method === "POST" && url.pathname === "/api/viewspec") {
@@ -104,4 +146,12 @@ function cors(res: ServerResponse): void {
 server.listen(PORT, () => {
   console.log(`API on http://localhost:${PORT}  (GET /api/emails, POST /api/sync)`);
   console.log(`Store: ${deps.store.all().length} email(s) loaded from data/spine.json`);
+  console.log(`Notify: ${vapidPublicKey() ? "web push" : "mock (set VAPID keys to enable)"}, digest at ${DIGEST_HOUR}:00`);
 });
+
+// Daily digest: check once a minute whether this tick crossed the digest hour.
+// The check is pure and cheap; the send happens at most once per day.
+const digestTimer = setInterval(() => {
+  sendDigestIfDue(notifyDeps, DIGEST_HOUR).catch((err) => console.error("digest failed:", err));
+}, 60_000);
+digestTimer.unref(); // never keep the process alive just for the timer

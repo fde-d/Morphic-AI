@@ -51,6 +51,25 @@ export async function postViewSpec(instruction: string): Promise<ViewSpec | null
   return parsed.success ? parsed.data : null;
 }
 
+// The server's VAPID public key, or null when push isn't configured (T8) —
+// the UI hides the enable-notifications control in that case.
+export async function getPushKey(): Promise<string | null> {
+  const res = await fetch("/api/push/key");
+  if (!res.ok) throw new ApiError(res.status);
+  const body = (await res.json()) as { key: string | null };
+  return body.key;
+}
+
+// Register this browser for push (T8). `subscription` is PushSubscription.toJSON().
+export async function postPushSubscription(subscription: unknown): Promise<void> {
+  const res = await fetch("/api/push/subscribe", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(subscription),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+}
+
 export type ActionKind = "done" | "archive" | "snooze";
 
 export interface ActionResult {

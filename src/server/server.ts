@@ -3,16 +3,21 @@ import { loadDotEnv } from "../env.js";
 import { buildDeps } from "../pipeline/deps.js";
 import { syncOnce } from "../pipeline/sync.js";
 import { GmailAuthError } from "../ingest/gmail/errors.js";
+import { buildGenerator } from "../viewspec/build-generator.js";
 
 // Minimal API the PWA reads from (design: the app renders the classified spine).
-// Two routes:
-//   GET  /api/emails  → the current spine snapshot
-//   POST /api/sync    → pull + classify new mail, then return the counts
+// Routes:
+//   GET  /api/emails    → the current spine snapshot
+//   POST /api/sync      → pull + classify new mail, then return the counts
+//   POST /api/viewspec  → NL instruction → generated view-spec (T6, LLM long tail)
 // The Vite dev server proxies /api here, so no CORS config is needed in dev; we
 // still send permissive headers for standalone use.
 
 loadDotEnv();
 const deps = buildDeps();
+// One generator for the process. Claude when an API key is present; the keyless
+// mock otherwise, so the endpoint still reshapes common instructions offline.
+const generator = buildGenerator();
 const PORT = Number(process.env.PORT ?? "8787");
 
 const server = createServer((req, res) => {
@@ -38,6 +43,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return sendJson(res, 200, { ...result, total: deps.store.all().length });
   }
 
+  if (req.method === "POST" && url.pathname === "/api/viewspec") {
+    const body = await readJson(req);
+    const instruction = typeof body?.instruction === "string" ? body.instruction.trim() : "";
+    if (!instruction) return sendJson(res, 400, { error: "instruction required" });
+    // null = "couldn't build that view" → client keeps the current view.
+    const spec = await generator.generate(instruction);
+    return sendJson(res, 200, { spec });
+  }
+
   sendJson(res, 404, { error: "not found" });
 }
 
@@ -51,6 +65,18 @@ function sendError(res: ServerResponse, err: unknown): void {
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
+}
+
+// Read a JSON request body, capped so a runaway payload can't exhaust memory.
+async function readJson(req: IncomingMessage): Promise<{ instruction?: unknown } | null> {
+  const MAX = 8 * 1024;
+  let raw = "";
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > MAX) throw new Error("request body too large");
+  }
+  if (!raw) return null;
+  return JSON.parse(raw) as { instruction?: unknown };
 }
 
 function cors(res: ServerResponse): void {

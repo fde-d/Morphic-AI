@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ClassifiedEmail } from "../spine/types.js";
 import { buildInbox } from "./state.js";
-import { ApiError, getEmails, postSync } from "./api.js";
+import { ApiError, getEmails, postSync, postViewSpec } from "./api.js";
 import { applyViewSpec } from "../viewspec/apply.js";
 import { MockGenerator } from "../viewspec/mock-generator.js";
 import type { ViewSpec } from "../viewspec/types.js";
@@ -75,14 +75,27 @@ export function App() {
   }
 
   async function onInstruction(text: string) {
-    const spec = await generator.generate(text);
-    if (spec) {
-      setViewSpec(spec);
+    // Mock first: common instructions reshape instantly with no round trip.
+    const local = await generator.generate(text);
+    if (local) {
+      setViewSpec(local);
       setNlNote(null);
-    } else {
-      // Couldn't map the instruction to a view — keep the current one, say so,
-      // never blank the screen (design decision 4).
-      setNlNote("Couldn't build that view yet — showing your action queue.");
+      return;
+    }
+    // Long tail: ask the server LLM (T6). Show progress so the tap feels alive.
+    setNlNote("Building your view…");
+    try {
+      const spec = await postViewSpec(text);
+      if (spec) {
+        setViewSpec(spec);
+        setNlNote(null);
+      } else {
+        // Couldn't map the instruction to a view — keep the current one, say so,
+        // never blank the screen (design decision 4).
+        setNlNote("Couldn't build that view — showing your action queue.");
+      }
+    } catch {
+      setNlNote("Couldn't build that view — showing your action queue.");
     }
   }
 

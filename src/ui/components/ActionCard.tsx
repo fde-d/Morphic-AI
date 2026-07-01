@@ -1,5 +1,10 @@
 import type { ClassifiedEmail } from "../../spine/types.js";
+import type { DueTone } from "../format.js";
 import { actionTypeLabel, bandDisplay, confidencePct, duePill, importanceLabel } from "../format.js";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 // The core screen's atom. Every card carries its own trust display — a one-line
 // "why flagged" + a confidence dot with text (never color-only) — so the user
@@ -14,6 +19,20 @@ interface Props {
   readOnly?: boolean;
 }
 
+// Urgency is the only saturated color on a card (design decision, unchanged).
+const DUE_TONE: Record<DueTone, string> = {
+  overdue: "bg-red-50 text-red-700 border-red-200",
+  today: "bg-red-50 text-red-700 border-red-200",
+  week: "bg-amber-50 text-amber-700 border-amber-200",
+  later: "bg-muted text-muted-foreground border-transparent",
+};
+
+const DOT_TONE: Record<"high" | "medium" | "low", string> = {
+  high: "bg-green-600",
+  medium: "bg-amber-500",
+  low: "bg-red-600",
+};
+
 export function ActionCard({ email, onDone, onSnooze, onOpen, readOnly = false }: Props) {
   const { from, subject, classification } = email;
   const pill = duePill(classification.dueDate);
@@ -25,64 +44,83 @@ export function ActionCard({ email, onDone, onSnooze, onOpen, readOnly = false }
   // (Everything-else) cards have no open handler, so they stay static.
   const canCheck = band.actionable && !readOnly && Boolean(onOpen);
 
+  const confidenceLine = (
+    <>
+      <span className={cn("size-2 rounded-full", DOT_TONE[band.tone])} aria-hidden="true" />
+      {band.label} · {pct}
+    </>
+  );
+
   return (
-    <article className="card" aria-label={`Email from ${from.name}: ${subject}`}>
-      <header className="card__head">
-        <span className="avatar" aria-hidden="true">
+    <Card role="article" aria-label={`Email from ${from.name}: ${subject}`}>
+      <CardHeader className="flex items-start gap-3">
+        <span
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary"
+          aria-hidden="true"
+        >
           {initials(from.name)}
         </span>
-        <div className="card__who">
-          <span className="card__sender">{from.name}</span>
-          <span className={`tag tag--imp-${classification.senderImportance}`}>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate text-sm font-semibold">{from.name}</span>
+          <Badge
+            variant="secondary"
+            className={cn(
+              classification.senderImportance === "high" && "bg-primary/10 text-primary",
+              classification.senderImportance === "low" && "text-muted-foreground",
+            )}
+          >
             {importanceLabel(classification.senderImportance)}
-          </span>
+          </Badge>
         </div>
         {pill && (
-          <span className={`due due--${pill.tone}`} title="When this is due">
+          <Badge variant="outline" className={cn("shrink-0 font-bold", DUE_TONE[pill.tone])} title="When this is due">
             {pill.label}
-          </span>
+          </Badge>
         )}
-      </header>
+      </CardHeader>
 
-      <p className="card__ask">{subject}</p>
+      <CardContent className="flex flex-col gap-2">
+        <p className="text-[15px] leading-snug font-medium">{subject}</p>
 
-      <div className="card__meta">
-        {chip && <span className="chip">{chip}</span>}
-        {canCheck ? (
-          <button
-            className={`conf conf--${band.tone} conf--tap`}
-            onClick={() => onOpen?.(email.id)}
-            aria-label={`${band.label}, ${pct} confident — check this email in Gmail`}
-          >
-            <span className="conf__dot" aria-hidden="true" />
-            {band.label} · {pct} — tap to check
-          </button>
-        ) : (
-          <span className={`conf conf--${band.tone}`}>
-            <span className="conf__dot" aria-hidden="true" />
-            {band.label} · {pct}
-          </span>
-        )}
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {chip && (
+            <Badge variant="secondary" className="text-[11px] font-bold uppercase tracking-wide">
+              {chip}
+            </Badge>
+          )}
+          {canCheck ? (
+            <button
+              className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:underline"
+              onClick={() => onOpen?.(email.id)}
+              aria-label={`${band.label}, ${pct} confident — check this email in Gmail`}
+            >
+              {confidenceLine}
+              <span>— tap to check</span>
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">{confidenceLine}</span>
+          )}
+        </div>
 
-      <p className="card__why">
-        <span className="card__why-label">Why:</span> “{classification.evidence}”
-      </p>
+        <p className="text-[13px] leading-normal text-muted-foreground">
+          <span className="font-bold">Why:</span> “{classification.evidence}”
+        </p>
+      </CardContent>
 
       {!readOnly && (
-        <div className="card__actions">
-          <button className="act" onClick={() => onDone?.(email.id)} aria-label="Mark done">
+        <CardFooter className="gap-2">
+          <Button variant="outline" className="flex-1" onClick={() => onDone?.(email.id)} aria-label="Mark done">
             Done
-          </button>
-          <button className="act" onClick={() => onSnooze?.(email.id)} aria-label="Snooze">
+          </Button>
+          <Button variant="outline" className="flex-1" onClick={() => onSnooze?.(email.id)} aria-label="Snooze">
             Snooze
-          </button>
-          <button className="act act--primary" onClick={() => onOpen?.(email.id)} aria-label="Open or draft a reply">
+          </Button>
+          <Button className="flex-1" onClick={() => onOpen?.(email.id)} aria-label="Open or draft a reply">
             {classification.actionType === "reply" ? "Draft" : "Open"}
-          </button>
-        </div>
+          </Button>
+        </CardFooter>
       )}
-    </article>
+    </Card>
   );
 }
 

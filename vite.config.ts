@@ -1,16 +1,31 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-// Mobile-first PWA shell for the action queue (design: installable, offline-aware).
-// The app currently renders from src/ui/fixtures; real Gmail data plugs in behind
-// the Ingest interface (T1) with no change to the UI layer.
+// Web-first PWA shell for the action queue (installable, offline-aware; layout
+// reversal 2026-07-01 — desktop is the primary target, mobile still supported).
 export default defineConfig({
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
   plugins: [
     react(),
+    tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      // Custom worker (src/sw.ts) instead of the generated one: T8 needs push
+      // + notificationclick handlers, which generateSW can't express.
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
+      // Serve the real worker in `npm run dev` too, so push can be tested
+      // against the dev server rather than only a production build.
+      devOptions: { enabled: true, type: "module" },
       includeAssets: ["icon.svg"],
       manifest: {
         name: "Gmail Triage",

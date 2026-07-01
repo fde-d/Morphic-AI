@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw, X } from "lucide-react";
 import type { ClassifiedEmail } from "../spine/types.js";
 import { isSnoozed } from "../spine/types.js";
 import { buildInbox } from "./state.js";
@@ -12,18 +13,22 @@ import { CustomView } from "./components/CustomView.js";
 import { EverythingElse } from "./components/EverythingElse.js";
 import { NLBar } from "./components/NLBar.js";
 import { EmptyState } from "./components/EmptyState.js";
+import { NotifyBell } from "./components/NotifyBell.js";
 import { SkeletonCard } from "./components/SkeletonCard.js";
 import { StatusBanner } from "./components/StatusBanner.js";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 
 // Deterministic, keyless generator reshapes the inbox instantly in the browser
-// for common instructions. The server-side ClaudeGenerator (T6) will take over
-// the long tail; this proves the malleable loop end to end with no round trip.
+// for common instructions. The server-side ClaudeGenerator (T6) takes over the
+// long tail; this proves the malleable loop end to end with no round trip.
 const generator = new MockGenerator();
 
-// App shell. Reads the classified spine from the API (npm run server), triages
-// it into the queue + escape hatch, and lets the user pull new mail (POST
-// /api/sync). Gmail auth loss (401) surfaces the reconnect banner rather than
-// stale silence.
+// App shell — web-first (design reversal 2026-07-01): a wide centered layout
+// where the action queue and the "Everything else" escape hatch sit side by
+// side on desktop and stack on small screens. Reads the classified spine from
+// the API (npm run server), lets the user pull new mail (POST /api/sync), and
+// surfaces Gmail auth loss (401) as a reconnect banner rather than stale silence.
 type Status = "loading" | "reconnect" | "error" | "ready";
 
 export function App() {
@@ -143,83 +148,122 @@ export function App() {
   const neverSynced = status === "ready" && emails.length === 0 && !syncedAt;
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <h1 className="topbar__title">Triage</h1>
-        <button className="topbar__sim" onClick={sync} disabled={syncing || status === "loading"}>
-          {syncing ? "Syncing…" : "Sync inbox"}
-        </button>
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-8">
+          <h1 className="text-xl font-bold tracking-tight">Triage</h1>
+          <div className="flex min-w-0 flex-1 justify-center px-2 max-md:hidden">
+            <div className="w-full max-w-xl">
+              <NLBar onInstruction={onInstruction} />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <NotifyBell />
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={sync}
+              disabled={syncing || status === "loading"}
+            >
+              <RefreshCw className={syncing ? "animate-spin" : undefined} aria-hidden="true" />
+              {syncing ? "Syncing…" : "Sync inbox"}
+            </Button>
+          </div>
+        </div>
       </header>
 
-      <NLBar onInstruction={onInstruction} />
-      {nlNote && (
-        <p className="nlnote" role="status">
-          {nlNote}
-          <button className="nlnote__x" aria-label="Dismiss" onClick={() => setNlNote(null)}>
-            ×
-          </button>
-        </p>
-      )}
-
-      {actionError && (
-        <p className="nlnote nlnote--warn" role="alert">
-          {actionError}
-          <button className="nlnote__x" aria-label="Dismiss" onClick={() => setActionError(null)}>
-            ×
-          </button>
-        </p>
-      )}
-
-      {status === "reconnect" && <StatusBanner onReconnect={() => void load()} />}
-      {status === "error" && (
-        <div className="banner" role="alert">
-          <span className="banner__text">Couldn't reach the sync service. Is `npm run server` running?</span>
-          <button className="banner__btn" onClick={() => void load()}>
-            Retry
-          </button>
+      <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 lg:px-8">
+        {/* On small screens the reshape bar drops below the header. */}
+        <div className="mb-3 md:hidden">
+          <NLBar onInstruction={onInstruction} />
         </div>
-      )}
 
-      <main className="queue">
-        {status === "loading" ? (
-          <>
-            <p className="queue__loading">Reading your inbox…</p>
-            <SkeletonCard />
-            <SkeletonCard />
-            <SkeletonCard />
-          </>
-        ) : view && status === "ready" ? (
-          <CustomView
-            view={view}
-            onDone={(id) => void act(id, "done")}
-            onSnooze={(id) => void act(id, "snooze")}
-            onOpen={openEmail}
-            onBackToQueue={backToQueue}
-          />
-        ) : neverSynced ? (
-          <div className="empty" role="status">
-            <div className="empty__check" aria-hidden="true">
-              ✉
-            </div>
-            <h2 className="empty__title">Nothing synced yet</h2>
-            <p className="empty__sub">Tap “Sync inbox” to pull and triage your Gmail.</p>
+        {nlNote && (
+          <Alert role="status" className="mb-3 flex items-center justify-between">
+            <AlertTitle className="m-0 font-normal text-muted-foreground">{nlNote}</AlertTitle>
+            <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setNlNote(null)}>
+              <X aria-hidden="true" />
+            </Button>
+          </Alert>
+        )}
+
+        {actionError && (
+          <Alert role="alert" className="mb-3 flex items-center justify-between border-red-200 bg-red-50 text-red-700">
+            <AlertTitle className="m-0">{actionError}</AlertTitle>
+            <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setActionError(null)}>
+              <X aria-hidden="true" />
+            </Button>
+          </Alert>
+        )}
+
+        {status === "reconnect" && (
+          <div className="mb-3">
+            <StatusBanner onReconnect={() => void load()} />
           </div>
-        ) : inbox.queue.length === 0 && status === "ready" ? (
-          <EmptyState />
-        ) : (
-          inbox.queue.map((email) => (
-            <ActionCard
-              key={email.id}
-              email={email}
+        )}
+        {status === "error" && (
+          <Alert role="alert" className="mb-3 flex items-center justify-between">
+            <AlertTitle className="m-0">Couldn't reach the sync service. Is `npm run server` running?</AlertTitle>
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </Alert>
+        )}
+
+        {view && status === "ready" ? (
+          <main>
+            <CustomView
+              view={view}
               onDone={(id) => void act(id, "done")}
               onSnooze={(id) => void act(id, "snooze")}
               onOpen={openEmail}
+              onBackToQueue={backToQueue}
             />
-          ))
-        )}
-      </main>
+          </main>
+        ) : (
+          <div className="gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+            <main className="flex flex-col gap-3">
+              {status === "loading" ? (
+                <>
+                  <p className="text-sm text-muted-foreground">Reading your inbox…</p>
+                  <SkeletonCard />
+                  <SkeletonCard />
+                  <SkeletonCard />
+                </>
+              ) : neverSynced ? (
+                <div className="flex flex-col items-center gap-2 py-16 text-center" role="status">
+                  <div
+                    className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-xl"
+                    aria-hidden="true"
+                  >
+                    ✉
+                  </div>
+                  <h2 className="text-lg font-semibold">Nothing synced yet</h2>
+                  <p className="text-sm text-muted-foreground">Tap “Sync inbox” to pull and triage your Gmail.</p>
+                </div>
+              ) : inbox.queue.length === 0 && status === "ready" ? (
+                <EmptyState />
+              ) : (
+                inbox.queue.map((email) => (
+                  <ActionCard
+                    key={email.id}
+                    email={email}
+                    onDone={(id) => void act(id, "done")}
+                    onSnooze={(id) => void act(id, "snooze")}
+                    onOpen={openEmail}
+                  />
+                ))
+              )}
+            </main>
 
-      {status === "ready" && <EverythingElse emails={inbox.everythingElse} />}
+            {status === "ready" && (
+              <aside className="mt-6 lg:mt-0" aria-label="Everything else">
+                <EverythingElse emails={inbox.everythingElse} />
+              </aside>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 // The malleable-inbox promise, pinned to the top. The placeholder advertises the
-// capability. In v1 the view-spec generator (T6) isn't wired yet, so any request
-// keeps the current view and shows a soft "couldn't build that view" note —
-// never a blank screen (design decision 4).
+// capability. If the generator can't build a view, the current one stays and a
+// soft note explains — never a blank screen (design decision 4).
 interface Props {
   onInstruction: (text: string) => void;
 }
@@ -20,17 +21,17 @@ export function NLBar({ onInstruction }: Props) {
   }
 
   return (
-    <form className="nlbar" onSubmit={submit}>
-      <input
-        className="nlbar__input"
+    <form className="flex gap-2" onSubmit={submit}>
+      <Input
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Reshape your inbox — e.g. “show as a deadline calendar”"
         aria-label="Reshape your inbox with a natural-language instruction"
+        className="h-10 flex-1 rounded-full bg-card px-4"
       />
-      <button className="nlbar__btn" type="submit" aria-label="Apply view">
+      <Button type="submit" size="lg" className="h-10 rounded-full px-5" aria-label="Apply view">
         Go
-      </button>
+      </Button>
     </form>
   );
 }

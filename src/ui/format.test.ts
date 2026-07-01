@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionTypeLabel, bandDisplay, duePill, importanceLabel } from "./format.js";
+import { actionTypeLabel, bandDisplay, confidencePct, duePill, importanceLabel } from "./format.js";
 
 describe("duePill", () => {
   const now = new Date("2026-07-01T09:00:00Z");
@@ -36,17 +36,31 @@ describe("duePill", () => {
 });
 
 describe("bandDisplay", () => {
-  it("marks high confidence green with text", () => {
-    expect(bandDisplay("high")).toEqual({ tone: "high", label: "High confidence" });
+  it("marks high confidence green with text, not actionable", () => {
+    expect(bandDisplay("high")).toEqual({ tone: "high", label: "High confidence", actionable: false });
   });
 
-  it("marks borderline items not-sure (recall-first, stays in queue)", () => {
+  it("marks borderline items not-sure and actionable (recall-first, stays in queue)", () => {
     expect(bandDisplay("medium").tone).toBe("medium");
     expect(bandDisplay("medium").label).toMatch(/not sure/i);
+    expect(bandDisplay("medium").actionable).toBe(true);
   });
 
-  it("marks low confidence with a tap-to-check prompt", () => {
-    expect(bandDisplay("low").label).toMatch(/tap to check/i);
+  it("marks low confidence actionable so the user can verify", () => {
+    expect(bandDisplay("low").label).toMatch(/low confidence/i);
+    expect(bandDisplay("low").actionable).toBe(true);
+  });
+});
+
+describe("confidencePct", () => {
+  it("renders the score as a whole percent", () => {
+    expect(confidencePct(0.92)).toBe("92%");
+    expect(confidencePct(0.6)).toBe("60%");
+  });
+
+  it("clamps out-of-range scores", () => {
+    expect(confidencePct(1.4)).toBe("100%");
+    expect(confidencePct(-0.2)).toBe("0%");
   });
 });
 

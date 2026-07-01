@@ -296,6 +296,21 @@ body {
 .conf--low .conf__dot {
   background: var(--red);
 }
+/* Tap-to-check: a borderline confidence line the user can tap to open the real
+   email and verify the call (T9). Looks like the static line, but tappable. */
+button.conf--tap {
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+  min-height: 32px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+button.conf--tap:hover {
+  text-decoration: underline;
+}
 
 .card__why {
   margin: 0 0 12px;

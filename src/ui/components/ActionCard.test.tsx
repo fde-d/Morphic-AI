@@ -39,6 +39,21 @@ describe("ActionCard", () => {
     expect(screen.getByText(/not sure/i)).toBeInTheDocument();
   });
 
+  it("shows the exact confidence percent", () => {
+    render(<ActionCard email={card({ confidence: 0.73 })} />);
+    expect(screen.getByText(/73%/)).toBeInTheDocument();
+  });
+
+  it("a borderline card's tap-to-check opens the email; a confident one has no such button", async () => {
+    const onOpen = vi.fn();
+    const { rerender } = render(<ActionCard email={card({ confidence: 0.6 })} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole("button", { name: /check this email in gmail/i }));
+    expect(onOpen).toHaveBeenCalledWith("x1");
+
+    rerender(<ActionCard email={card({ confidence: 0.95 })} onOpen={onOpen} />);
+    expect(screen.queryByRole("button", { name: /check this email in gmail/i })).not.toBeInTheDocument();
+  });
+
   it("fires onDone with the email id", async () => {
     const onDone = vi.fn();
     render(<ActionCard email={card()} onDone={onDone} />);

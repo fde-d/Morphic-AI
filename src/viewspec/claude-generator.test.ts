@@ -4,9 +4,10 @@ import { ClaudeGenerator } from "./claude-generator.js";
 import type { ViewSpecGenerator } from "./generator.js";
 import type { ViewSpec } from "./types.js";
 
-// The four branches the design doc calls out for the LLM boundary (failure
-// mode 4): valid output passes the zod gate, malformed output falls back,
-// "not a view request" maps to null, and an API error degrades to the fallback.
+// The LLM-boundary branches the design doc calls out (failure mode 4), plus
+// response-shape edges: valid output passes the zod gate, malformed output
+// falls back, "not a view request" maps to null, a response with no tool_use
+// block falls back, and an API error degrades to the fallback.
 
 const VALID_INPUT = {
   understood: true,
@@ -67,6 +68,19 @@ describe("ClaudeGenerator", () => {
       fallback,
     });
     expect(await gen.generate("what is the meaning of life")).toBeNull();
+  });
+
+  it("treats a missing 'understood' field as understood and parses the spec", async () => {
+    const { understood: _u, ...noControl } = VALID_INPUT;
+    const gen = new ClaudeGenerator({ client: fakeClient({ input: noControl }), fallback });
+    const spec = await gen.generate("deadlines this week as a calendar");
+    expect(spec).not.toBeNull();
+    expect(spec!.layout).toBe("calendar");
+  });
+
+  it("falls back when the tool input is not an object", async () => {
+    const gen = new ClaudeGenerator({ client: fakeClient({ input: "not an object" }), fallback });
+    expect(await gen.generate("show as calendar")).toBe(FALLBACK_SPEC);
   });
 
   it("falls back when the response has no tool_use block", async () => {

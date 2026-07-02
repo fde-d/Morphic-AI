@@ -17,6 +17,18 @@ describe("MockGenerator", () => {
     expect(spec!.sort).toEqual({ field: "dueDate", direction: "asc" });
   });
 
+  it("sorts by due date when only a deadline keyword matches (no layout keyword)", async () => {
+    const spec = await gen.generate("what's overdue");
+    expect(spec!.filter.hasDueDate).toBe(true);
+    expect(spec!.sort).toEqual({ field: "dueDate", direction: "asc" });
+  });
+
+  it("lets an explicit sort keyword override the deadline branch's due-date sort", async () => {
+    const spec = await gen.generate("deadlines, newest first");
+    expect(spec!.filter.hasDueDate).toBe(true);
+    expect(spec!.sort).toEqual({ field: "receivedAt", direction: "desc" });
+  });
+
   it("maps 'board' to a class-grouped board", async () => {
     const spec = await gen.generate("give me a kanban board");
     expect(spec!.layout).toBe("board");

@@ -10,7 +10,11 @@ describe("MockGenerator", () => {
     expect(spec).not.toBeNull();
     expect(spec!.layout).toBe("calendar");
     expect(spec!.groupBy).toBe("dueDate");
-    expect(spec!.filter.actionTypes).toEqual(["deadline"]);
+    // "deadlines" means dated emails of any action type — a form due Friday is
+    // a deadline to the user, so the filter is has-a-due-date, not actionType.
+    expect(spec!.filter.hasDueDate).toBe(true);
+    expect(spec!.filter.actionTypes).toBeUndefined();
+    expect(spec!.sort).toEqual({ field: "dueDate", direction: "asc" });
   });
 
   it("maps 'board' to a class-grouped board", async () => {

@@ -22,6 +22,10 @@ due date.
 Rules:
 - Default scope is the action queue (needs_reply + needs_action). Only widen to
   fyi/ignore if the user clearly asks for "everything" / "all mail".
+- "deadline"/"due"/"overdue" in user speech means emails that HAVE a due date —
+  a form due Friday IS a deadline to the user. Set filter.hasDueDate=true and
+  sort by dueDate ascending. Use filter.actionTypes=["deadline"] only when the
+  user explicitly asks for the deadline action-type category itself.
 - Pick the layout that best fits: list (default), board (grouped columns),
   calendar (by due date), table (dense/scannable).
 - Prefer a groupBy that matches the ask; use "none" if a flat list is best.

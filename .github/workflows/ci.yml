@@ -1,0 +1,28 @@
+# The build gate the design doc requires: unit tests + the classifier recall
+# gate on every push/PR. The eval here runs the keyless heuristic baseline
+# against the frozen corpus (no API key in CI); the real Claude classifier is
+# evaluated locally via `npm run eval`. If the heuristic ever drops below the
+# gate on the frozen corpus, something structural broke (prefilter, metrics,
+# corpus loader) — that's the regression this catches.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Recall gate (heuristic baseline vs frozen corpus)
+        run: npm run eval:mock

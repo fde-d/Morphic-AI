@@ -40,4 +40,47 @@ eval/corpus.seed.jsonl.
 External Google process; gates public launch, not the build. Start early — see
 docs/planning/design.md T10.
 
+## engine (deferred from autoplan review 2026-07-02 — Morphic AI-FDE pivot)
+
+### Multi-app per user
+**Priority:** P2
+Several generated apps side by side with an app registry. Why: one interview per
+workflow, users have more than one workflow. Effort: M → S with CC. Depends on:
+E8 shipped, app-spec `specVersion` stable. Minimal two-app switcher IS in v1
+scope (design fold); this item is the full registry.
+
+### Template gallery (role-based app-spec presets)
+**Priority:** P3
+Pre-built app-specs per role as interview shortcuts. Why: onboarding accelerant.
+Effort: M → S. Depends on: interview eval (E10) proving the compile path.
+
+## elicit
+
+### Cross-vendor interview memory / user profile
+**Priority:** P2
+Reuse "you said you're a sales manager" across vendors. Why: second interview
+should be shorter than the first. Effort: M → S. Depends on: privacy/data-retention
+design FIRST (also gates the interview-corpus moat thesis — see
+docs/planning/product.md "10x" / risks).
+
+## auth / security
+
+### Multi-user token encryption at rest
+**Priority:** P2
+Gmail/HubSpot OAuth tokens use the single-user local pattern
+(`src/ingest/gmail/auth.ts`). Why: required before any second real user.
+Effort: M → S. Depends on: first external user decision.
+
+### Team/permissions model design
+**Priority:** P3
+Codex CEO voice 2026-07-02: CRM/ops use cases want teams, shared permissions,
+audit; single-user posture may block adoption exactly when demand appears.
+Why: pre-design before first team customer, don't retrofit. Effort: L → M.
+Depends on: target-user decision (due at v0 bar).
+
 ## Completed
+
+### Vendor manifest validation CLI
+**Completed:** 2026-07-02 (resolved, not built — reclassified core by DX
+cross-model consensus at the autoplan gate; now part of task E-M
+(`manifest:check`) in docs/planning/fde-engine.md).

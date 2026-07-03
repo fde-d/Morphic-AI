@@ -6,3 +6,6 @@ dist/
 .DS_Store
 data/
 dev-dist/
+
+# gstack tool-owned state (can be permission-locked while daemon runs)
+.gstack/

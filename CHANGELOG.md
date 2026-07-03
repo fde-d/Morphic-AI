@@ -3,6 +3,30 @@
 All notable changes to gmail-triage are documented here.
 Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
 
+## [0.1.2.0] - 2026-07-02
+
+### Added
+
+- Product direction: Morphic, the AI Forward-Deployed Engineer — connect a
+  vendor account, answer an FDE-style interview, get a generated custom app
+  over that vendor's data (docs/planning/product.md, reviewed end-to-end with
+  a locked build order and a validation gate before elicitation code).
+- FDE engine plan: elicitation layer, owned manifest contract with progressive
+  tiers, tasks E-M and E8–E10 (docs/planning/fde-engine.md).
+- Vendor/API research list covering 30+ candidate integrations
+  (docs/planning/fde-vendor-api-list.md).
+- Project backlog (TODOS.md) seeded from the review pipeline.
+
+### Changed
+
+- The Gmail inbox plan is now "instance #1" of the engine; its architecture
+  and build tasks stand unchanged (docs/planning/design.md, planning README).
+
+### Fixed
+
+- Test runner no longer crashes when the tool-owned `.gstack/` state directory
+  is permission-locked (vitest crawl exclusion).
+
 ## [0.1.1.0] - 2026-07-01
 
 ### Fixed

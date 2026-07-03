@@ -101,6 +101,14 @@ Each connector is a package that registers one manifest with the engine core:
   eval harness; measure classification quality per vendor, not globally.
 - [ ] **E7 (P3)** — retro + connector #3 go/no-go — Measure time-to-connector
   for HubSpot; decide Zendesk vs Shopify (or stop and deepen) with that number.
+  **Exit criteria (DX review, F8/F11):** (a) "connector authoring guide v1"
+  written while the HubSpot pain is fresh + schema reference generated from the
+  E-M zod schema (not hand-written); (b) split the measured number into
+  "engine work forced by vendor #2" vs "connector work a third party repeats"
+  — connector #3 is the real ≤2-week test, clean-room from docs + scaffold;
+  (c) CI check enforcing the proof bar: PRs labeled `connector:*` touch only
+  `src/connectors/<vendor>/` + manifest files (turns locked-decision-4 into a
+  guardrail).
 - [ ] **E-M (P1, between E1 and E2)** — manifest — Single owned artifact: one
   zod schema for the whole vendor manifest + annotated `manifest.example.json`
   (Gmail as config #1) + loader + validation entry (`npm run manifest:check`,

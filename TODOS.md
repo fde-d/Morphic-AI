@@ -60,8 +60,8 @@ Effort: M → S. Depends on: interview eval (E10) proving the compile path.
 **Priority:** P2
 Reuse "you said you're a sales manager" across vendors. Why: second interview
 should be shorter than the first. Effort: M → S. Depends on: privacy/data-retention
-design FIRST (also gates the interview-corpus moat thesis in
-~/.gstack/projects/fde-d-MVP/ceo-plans/2026-07-02-morphic-ai-fde.md).
+design FIRST (also gates the interview-corpus moat thesis — see
+docs/planning/product.md "10x" / risks).
 
 ## auth / security
 

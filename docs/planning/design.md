@@ -398,8 +398,8 @@ Planning focus shifted to the **FDE engine** — the vendor-agnostic core
 (connector → primitives → spine → planner → renderer) that this Gmail app is
 instance #1 of. Gmail remains connector #1 and the T-tasks above stand;
 [fde-vendor-api-list.md](fde-vendor-api-list.md) is the connector roadmap
-(HubSpot = connector #2, the proof of generality). Engine plan, tasks E1–E7,
-and the proof bar live in [fde-engine.md](fde-engine.md).
+(HubSpot = connector #2, the proof of generality). Engine plan, tasks E1–E10
+(+ E-M manifest), and the proof bar live in [fde-engine.md](fde-engine.md).
 
 ---
 
@@ -497,8 +497,8 @@ accent (blue), flat, no decorative shadows, 44px touch targets. No DESIGN.md yet
   engine as the most critical piece of the application. Gmail stays connector
   #1 (T1-T10 unaffected; T9/T10 continue); the vendor API list
   (fde-vendor-api-list.md) becomes the connector roadmap with HubSpot as
-  connector #2. Engine plan + tasks E1-E7: fde-engine.md. Proof bar: connector
-  #2 ships with zero changes to spine core/planner/renderer.
+  connector #2. Engine plan + tasks E1-E10 (+ E-M): fde-engine.md. Proof bar:
+  connector #2 ships with zero changes to spine core/planner/renderer.
 - **REVERSAL (2026-07-01, founder):** mobile-first → **web-first**. Follows the 06-30 reposition: prosumers triage at a desk, not only on a phone. Desktop is now the primary layout (wide two-column: queue + escape-hatch sidebar); mobile remains supported via responsive stacking. Same date the UI moved to shadcn/ui + Tailwind so agents compose existing primitives (`src/components/ui/`) instead of hand-rolling CSS per change. Card anatomy, trust display, and all locked UX decisions unchanged.
 
 NO UNRESOLVED DECISIONS

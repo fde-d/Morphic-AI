@@ -71,7 +71,8 @@ bounded-view-spec vs code-gen axis.)
 **Effort honesty:** elicitation layer alone ≈ CC 1-2 wks. Full success
 criteria transitively require E1-E5 (engine refactor, gated on Gmail CI
 staying green) — combined critical path ≈ CC 3-5 wks solo. The v0 bar below is
-reachable on E1 alone.
+NOT reachable on E1 alone: canonical sequence is E1 → E2+E5 → E8, plus E3
+taxonomy on HubSpot objects (see Success criteria + Eng hardening).
 
 **Interview session state (v1):** state persists per skeleton step — answered
 steps survive agent failure/abandonment; sessions resumable; revising an
@@ -840,6 +841,40 @@ objects. Read-only Zendesk views render against my sandbox by day two. The
 interview and judgment layer come later, from the cookbook, when I want
 them." — That narrative is the DX bar; every folded contract above exists to
 make one of its sentences true.
+
+## DX voices — connector-author folds (both models converged, 2026-07-02)
+
+The "developer" here is the CONNECTOR AUTHOR (founder now, third parties
+later). Both DX voices scored getting-started NO and docs NO. Folds (all →
+fde-engine.md E-M / E7):
+
+1. **Manifest = one owned artifact (F0/F4):** new task E-M before E2 — single
+   zod schema + annotated `manifest.example.json` (Gmail as config #1) + loader
+   + validation entry. E2-E5 fill the contract instead of each inventing a
+   slice. Manifest = declarative JSON; connector = code module `{ ingest,
+   executors, capabilityCheck }` keyed by names the JSON declares.
+2. **Validation CLI reclassified taste→core (F6):** `npm run manifest:check
+   <vendor>` = zod + referential integrity + mock-compile the tree + prompt
+   placeholder check. The author's 30-second feedback loop; thin wrapper over
+   validation E-M builds anyway.
+3. **Manifest tiers (F3):** Tier 0 objects/fields+auth → browseable app; Tier 1
+   +taxonomy → judgment; Tier 2 +actions; Tier 3 +question tree → interview.
+   Read-only connector = Tier 0 only, keeps the ≤2-week target real.
+4. **Teaching errors (F7):** `ManifestValidationError` carries M###-code +
+   vendor + file + JSON path + expected/got + one-line remedy + docs link.
+   Not raw zod.
+5. **Docs are deliverables (F8):** connector authoring guide = E7 exit
+   criterion (write it while HubSpot pain is fresh); schema reference generated
+   FROM the zod schema, not hand-written.
+6. **Honest metric (F2/F11):** E7 splits "engine work vendor #2 forced" from
+   "connector work #3 repeats"; connector #3 clean-room from docs+scaffold is
+   the real test. CI guardrail: `connector:*`-labeled PRs touch only
+   `src/connectors/<vendor>/` + manifest — enforces the zero-core-change proof
+   bar (locked decision 4).
+7. **Escape-hatch clarity (F9):** manifest schema doc gets an
+   overridable/omittable/fixed column; prefilter becomes manifest-supplied
+   predicate + engine default; initial-sync cap tunable per vendor; fixed
+   layout set stated as a boundary.
 
 ## Decision Audit Trail
 

@@ -4,7 +4,8 @@ AI action triage for Gmail. Surfaces only the emails you owe a reply or action o
 keeps the rest one tap away, and lets an agent reshape the view. Students are the
 launch beachhead; the tool is generic to any Gmail user.
 
-Planning and design: [docs/planning/](docs/planning/).
+Planning and design: [docs/planning/](docs/planning/). Release history:
+[CHANGELOG.md](CHANGELOG.md). Deferred work: [TODOS.md](TODOS.md).
 
 ## Status
 
@@ -25,7 +26,7 @@ CASA (T10, gates public launch) and growing the eval corpus.
 
 ```bash
 npm install
-npm test          # unit tests (15)
+npm test          # unit tests (157 across 27 files)
 npm run eval:mock # eval the keyless heuristic baseline against the seed corpus
 npm run eval      # eval the real Claude classifier (needs ANTHROPIC_API_KEY in .env)
 ```

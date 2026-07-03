@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -52,5 +53,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/ui/test-setup.ts"],
+    // .gstack/ is a tool-owned state dir that can be permission-locked while
+    // its daemon runs; the crawler must never descend into it (EPERM crash).
+    exclude: [...configDefaults.exclude, "**/.gstack/**"],
   },
 });

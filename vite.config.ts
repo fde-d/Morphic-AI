@@ -5,6 +5,7 @@ import { configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { resolveApiToken } from "./src/server/auth.js";
 
 // Web-first PWA shell for the action queue (installable, offline-aware; layout
 // reversal 2026-07-01 — desktop is the primary target, mobile still supported).
@@ -44,17 +45,23 @@ export default defineConfig({
   ],
   server: {
     // The API server (npm run server) serves the classified spine; proxy /api
-    // to it so the dev app is same-origin (no CORS).
+    // to it so the dev app is same-origin (no CORS). The API now requires a
+    // local bearer token — inject it here so the browser never handles it. Both
+    // sides resolve the same token (env var or data/.api-token file).
     proxy: {
-      "/api": "http://localhost:8787",
+      "/api": {
+        target: "http://localhost:8787",
+        headers: { Authorization: `Bearer ${resolveApiToken()}` },
+      },
     },
   },
   test: {
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/ui/test-setup.ts"],
-    // .gstack/ is a tool-owned state dir that can be permission-locked while
-    // its daemon runs; the crawler must never descend into it (EPERM crash).
-    exclude: [...configDefaults.exclude, "**/.gstack/**"],
+    // Tool-owned state dirs can be permission-locked while a daemon runs; the
+    // crawler must never descend into them (scandir EPERM crashes collection).
+    // Local-DX only — these dirs don't exist in CI.
+    exclude: [...configDefaults.exclude, "**/.gstack/**", "**/.codex/**"],
   },
 });

@@ -1,0 +1,82 @@
+{
+  "$comment": "Connector #1, Gmail — the annotated reference manifest (fde-engine.md E-M). It is a real, validated manifest (loaded by manifest.test.ts and `npm run manifest:check`), not a sketch: every field here is checked by the same loader every connector uses. `$comment` keys are stripped before validation, so annotate freely. Gmail is Tier 3 — it exercises every section of the contract.",
+  "vendorId": "gmail",
+  "displayName": "Gmail",
+  "tier": 3,
+
+  "auth": {
+    "$comment": "Multi-tenant OAuth (src/ingest/gmail/auth.ts). scopes/authUrl/tokenUrl are required for oauth2 (M122).",
+    "strategy": "oauth2",
+    "scopes": ["https://www.googleapis.com/auth/gmail.modify"],
+    "authUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+    "tokenUrl": "https://oauth2.googleapis.com/token"
+  },
+
+  "limits": {
+    "$comment": "Gmail bills per-user quota units (messages.get ~5 units); this is a conservative request budget for the engine backoff (spike finding 5). retryableStatuses defaults to [429,500,502,503,504].",
+    "maxRequests": 25,
+    "windowMs": 1000
+  },
+
+  "objectTypes": [
+    {
+      "$comment": "Gmail pulls one object type (messages), vs HubSpot's five. lastModifiedProp: Gmail tracks change via an account-level historyId, so `internalDate` is the per-message stand-in the incremental pull sorts on.",
+      "name": "message",
+      "lastModifiedProp": "internalDate",
+      "fields": [
+        { "name": "subject", "kind": "string", "mapsTo": "title" },
+        { "name": "from", "kind": "string", "mapsTo": "party" },
+        { "name": "snippet", "kind": "string" },
+        { "name": "internalDate", "kind": "date", "mapsTo": "createdAt" },
+        { "name": "labelIds", "kind": "string" }
+      ]
+    }
+  ],
+
+  "associations": [],
+
+  "taxonomy": {
+    "$comment": "Tier 1. Gmail's taxonomy is the spine ActionClass set and is PURE-LLM: `rules` is empty on purpose — the rules-before-LLM slot (spike finding 3) exists in the contract but Gmail has no vendor status to compute from, unlike HubSpot's stalled_deal/overdue_task.",
+    "labels": [
+      { "name": "needs_reply", "description": "The user owes a written reply." },
+      { "name": "needs_action", "description": "The user owes a non-reply action (deadline, form, RSVP)." },
+      { "name": "fyi", "description": "Informational; no action owed." },
+      { "name": "ignore", "description": "Noise; safe to drop from the queue." }
+    ],
+    "rules": [],
+    "promptTemplate": "Classify this email into needs_reply, needs_action, fyi, or ignore. Sender: {{from}}. Subject: {{subject}}. Body: {{body}}. Return the class, a 0..1 confidence, and one short evidence quote."
+  },
+
+  "fieldCatalog": {
+    "$comment": "Tier 2. The planner's filter/group/sort axes (replaces the hardcoded enums in viewspec/types.ts). Every axis here is an engine neutral axis (label/band/dueDate/createdAt/confidence); a Gmail-specific field could also appear and would be checked against the fields above (M102).",
+    "filterable": ["label", "band", "dueDate"],
+    "groupable": ["label", "dueDate"],
+    "sortable": ["dueDate", "createdAt", "confidence"],
+    "defaultView": "Action queue"
+  },
+
+  "actions": [
+    {
+      "$comment": "Tier 3. Safe-writes only — no destructive actions in v1. executorRef is the JSON↔code seam: it must resolve in the connector's executor registry when the seam check runs (M300). done/archive map to Gmail label deltas; snooze is spine-only (src/actions/types.ts).",
+      "name": "done",
+      "safety": "safe-write",
+      "target": "message",
+      "params": [],
+      "executorRef": "gmail.done"
+    },
+    {
+      "name": "archive",
+      "safety": "safe-write",
+      "target": "message",
+      "params": [],
+      "executorRef": "gmail.archive"
+    },
+    {
+      "name": "snooze",
+      "safety": "safe-write",
+      "target": "message",
+      "params": [{ "name": "until", "type": "date", "required": false }],
+      "executorRef": "gmail.snooze"
+    }
+  ]
+}

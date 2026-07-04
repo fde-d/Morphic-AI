@@ -180,7 +180,10 @@ export const NEUTRAL_QUERY_AXES = [
   "dueDate",
   "createdAt",
   "updatedAt",
+  "party", // a resolved party (sender on Gmail)
   "label", // enrichment verdict (actionClass on Gmail)
+  "actionType", // finer enrichment kind (reply/deadline/form/rsvp/…)
+  "importance", // enrichment party-importance tier (high/normal/low)
   "band", // confidence band
   "confidence",
 ] as const;

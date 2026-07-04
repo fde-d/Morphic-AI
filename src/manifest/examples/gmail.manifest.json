@@ -48,10 +48,10 @@
   },
 
   "fieldCatalog": {
-    "$comment": "Tier 2. The planner's filter/group/sort axes (replaces the hardcoded enums in viewspec/types.ts). Every axis here is an engine neutral axis (label/band/dueDate/createdAt/confidence); a Gmail-specific field could also appear and would be checked against the fields above (M102).",
-    "filterable": ["label", "band", "dueDate"],
-    "groupable": ["label", "dueDate"],
-    "sortable": ["dueDate", "createdAt", "confidence"],
+    "$comment": "Tier 2. The planner's filter/group/sort axes (replaces the hardcoded enums in viewspec/types.ts). Every axis here is an engine neutral axis (label/actionType/importance/band/dueDate/createdAt/confidence/party); a Gmail-specific field could also appear and would be checked against the fields above (M102). viewspec/catalog.ts derives the concrete filter/group/sort vocabulary + enum values from these axes; the class enum comes from the taxonomy labels above, so the planner learns the taxonomy from the manifest, not a hardcoded z.enum.",
+    "filterable": ["label", "actionType", "importance", "band", "dueDate"],
+    "groupable": ["label", "actionType", "importance", "band", "dueDate"],
+    "sortable": ["dueDate", "createdAt", "confidence", "party"],
     "defaultView": "Action queue"
   },
 

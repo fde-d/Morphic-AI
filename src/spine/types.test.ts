@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bandFor, isActionRequired, toClassifiedEmail, Classification, type EmailMeta } from "./types.js";
+import { bandFor, isActionRequired, toClassifiedEmail, Classification, type GmailEmailFields } from "./types.js";
 
 describe("bandFor", () => {
   it("maps confidence scores to UX bands at the documented thresholds", () => {
@@ -22,7 +22,7 @@ describe("isActionRequired", () => {
 
 describe("toClassifiedEmail", () => {
   it("attaches the derived band and keeps no body field", () => {
-    const meta: EmailMeta = {
+    const meta: GmailEmailFields = {
       id: "1",
       threadId: "1",
       from: { name: "A", email: "a@b.com" },

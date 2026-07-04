@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Classification, toClassifiedEmail } from "../spine/types.js";
-import type { ActionClass, ClassifiedEmail, EmailMeta } from "../spine/types.js";
+import type { ActionClass, ClassifiedEmail, GmailEmailFields } from "../spine/types.js";
 import { InMemorySpineStore } from "../spine/store.js";
 import { InMemoryNotifyState } from "./state.js";
 import { MockNotifier } from "./types.js";
@@ -9,7 +9,7 @@ import { pushNewActions, sendDigestIfDue, sendDigestNow } from "./notify.js";
 const NOW = new Date("2026-07-01T12:00:00Z");
 
 function make(id: string, actionClass: ActionClass, confidence = 0.9): ClassifiedEmail {
-  const meta: EmailMeta = {
+  const meta: GmailEmailFields = {
     id,
     threadId: `t-${id}`,
     from: { name: id, email: `${id}@example.com` },

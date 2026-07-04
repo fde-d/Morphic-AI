@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Item } from "./item.js";
+import { Party } from "./item.js";
 
 // ============================================================================
 // Data spine — the typed, body-free model the whole app stands on.
@@ -8,6 +10,17 @@ import { z } from "zod";
 // on demand from Gmail. RawMessage (see ingest/types) carries the body
 // transiently for classification, then it is dropped — only `evidence` (a short
 // quote justifying the call) survives into the spine.
+//
+// E2 (fde-engine.md): the email types below are now the Gmail SPECIALIZATION of
+// the vendor-neutral `Item` (src/spine/item.ts). EmailMeta IS an
+// `Item<GmailPayload>` — it carries every neutral slot (id, vendorId,
+// objectType, title, parties, timestamps, sourceRef, payload) AND, for backward
+// compatibility, the flat email fields (from, subject, snippet, receivedAt,
+// threadId, gmailLabelIds) the existing Gmail consumers read. The flat fields
+// are views onto the neutral slots (subject→title, from→parties[0],
+// receivedAt→createdAt); the mapper (ingest/gmail/map.ts) keeps them in sync.
+// This is the strangler seam: new engine code stands on Item, the shipping Gmail
+// app keeps reading the flat fields, and nothing had to change at once.
 // ============================================================================
 
 // What the user owes the email, if anything.
@@ -65,16 +78,101 @@ export const Classification = z.object({
 });
 export type Classification = z.infer<typeof Classification>;
 
-// Body-free email metadata persisted in the spine.
-export interface EmailMeta {
+// The Gmail-specific payload of the neutral Item. Everything email-shaped that
+// the neutral slots don't carry lives here (the spine's no-body invariant still
+// holds — no `body`, only the Gmail snippet preview). E-M's manifest would map
+// the raw Gmail fields onto Item slots; these are the leftovers that stay in
+// payload.
+export const GmailPayload = z.object({
+  threadId: z.string(),
+  // Gmail-provided short snippet (not the full body).
+  snippet: z.string(),
+  gmailLabelIds: z.array(z.string()),
+});
+export type GmailPayload = z.infer<typeof GmailPayload>;
+
+// Body-free email metadata persisted in the spine — the Gmail specialization of
+// the neutral Item (see header). It IS an `Item<GmailPayload>`: the neutral
+// slots come first, and the flat email fields below are duplicated views onto
+// those slots so existing Gmail consumers (viewspec, ui, notify, actions) keep
+// compiling. New engine code should read the neutral slots / payload instead.
+export interface EmailMeta extends Item<GmailPayload> {
+  vendorId: "gmail";
+  objectType: "message";
+  // ---- flat email views (kept for the shipping Gmail app) ----
+  // Sender — mirrors parties[0]. Gmail has exactly one sender.
+  from: { name: string; email: string };
+  // Subject — mirrors `title`.
+  subject: string;
+  // Gmail-provided short snippet — mirrors payload.snippet.
+  snippet: string;
+  // Received time — mirrors `createdAt`.
+  receivedAt: string; // ISO
+  // Gmail label ids — mirrors payload.gmailLabelIds.
+  gmailLabelIds: string[];
+  // Gmail thread id — mirrors payload.threadId.
+  threadId: string;
+}
+
+// The zod schema for a persisted Gmail Item: neutral Item slots (with the
+// GmailPayload validated) PLUS the flat email views. Keeps zod the trust
+// boundary for the strangler shape too.
+export const EmailMeta = z.object({
+  id: z.string().min(1),
+  vendorId: z.literal("gmail"),
+  objectType: z.literal("message"),
+  title: z.string(),
+  parties: z.array(Party),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  dueDate: z.string().optional(),
+  status: z.string().optional(),
+  sourceRef: z.string(),
+  payload: GmailPayload,
+  from: z.object({ name: z.string(), email: z.string() }),
+  subject: z.string(),
+  snippet: z.string(),
+  receivedAt: z.string(),
+  gmailLabelIds: z.array(z.string()),
+  threadId: z.string(),
+}) satisfies z.ZodType<EmailMeta>;
+
+// The flat email fields a caller supplies; the neutral Item slots are derived
+// from them. This is the ONE place that maps Gmail's shape onto the neutral
+// slots, so the Gmail mapper, the mock ingest, the eval corpus, and tests all
+// build a valid Item<GmailPayload> the same way instead of each re-listing the
+// slots. sourceRef defaults to a Gmail deep link.
+export interface GmailEmailFields {
   id: string;
   threadId: string;
   from: { name: string; email: string };
   subject: string;
-  // Gmail-provided short snippet (not the full body).
   snippet: string;
   receivedAt: string; // ISO
   gmailLabelIds: string[];
+  sourceRef?: string;
+}
+
+// Build a full EmailMeta (neutral Item slots + flat email views) from the flat
+// Gmail fields. subject→title, from→parties[0], receivedAt→createdAt/updatedAt.
+export function makeEmailMeta(f: GmailEmailFields): EmailMeta {
+  return {
+    id: f.id,
+    vendorId: "gmail",
+    objectType: "message",
+    title: f.subject,
+    parties: [{ name: f.from.name, ...(f.from.email ? { email: f.from.email } : {}) }],
+    createdAt: f.receivedAt,
+    updatedAt: f.receivedAt,
+    sourceRef: f.sourceRef ?? `https://mail.google.com/mail/#all/${f.id}`,
+    payload: { threadId: f.threadId, snippet: f.snippet, gmailLabelIds: f.gmailLabelIds },
+    from: f.from,
+    subject: f.subject,
+    snippet: f.snippet,
+    receivedAt: f.receivedAt,
+    gmailLabelIds: f.gmailLabelIds,
+    threadId: f.threadId,
+  };
 }
 
 // What lives in the spine: metadata + the verdict. No body.
@@ -88,8 +186,18 @@ export interface ClassifiedEmail extends EmailMeta {
   snoozedUntil?: string;
 }
 
-export function toClassifiedEmail(meta: EmailMeta, classification: Classification): ClassifiedEmail {
-  return { ...meta, classification, band: bandFor(classification.confidence) };
+// Accepts either a full EmailMeta or just the flat Gmail fields (GmailEmail
+// fields) — the latter is normalized into a complete Item<GmailPayload> via
+// makeEmailMeta. Taking the flat shape here keeps every existing caller that
+// builds an email from its raw fields working through the strangler migration
+// without re-listing the neutral slots. A full EmailMeta already satisfies
+// GmailEmailFields, so passing one is idempotent.
+export function toClassifiedEmail(
+  meta: GmailEmailFields,
+  classification: Classification,
+): ClassifiedEmail {
+  const full = makeEmailMeta(meta);
+  return { ...full, classification, band: bandFor(classification.confidence) };
 }
 
 // Is this email currently snoozed (snoozedUntil set and still in the future)?

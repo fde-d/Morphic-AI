@@ -49,7 +49,11 @@ export function applyViewSpec(
 function matchesFilter(e: ClassifiedEmail, f: ViewFilter, now: Date): boolean {
   const c = e.classification;
   if (f.classes && !f.classes.includes(c.actionClass)) return false;
-  if (f.actionTypes && !f.actionTypes.includes(c.actionType)) return false;
+  // actionType is nullable on the spine (an email may have no specific type);
+  // the manifest-derived catalog lists only the concrete types, so a null-typed
+  // email never satisfies an actionTypes filter — same semantics as before E5.
+  if (f.actionTypes && (c.actionType === null || !f.actionTypes.includes(c.actionType)))
+    return false;
   if (f.importance && !f.importance.includes(c.senderImportance)) return false;
   if (f.bands && !f.bands.includes(e.band)) return false;
   if (f.hasDueDate !== undefined && f.hasDueDate !== (c.dueDate !== null)) return false;

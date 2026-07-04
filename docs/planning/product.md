@@ -97,6 +97,8 @@ MCP connector already do this?"** Threats, in order:
    description) — answer: zero-build interview UX for non-builders.
 4. **Same YC RFS, many teams** — speed + the interview corpus (gated on the
    deferred privacy design) are the compounding assets.
+5. **Sandbox-plugin hosts** (BYO-coding-agent runtimes) — see "YC RFS
+   positioning" section below (added 2026-07-04).
 
 Consequence for connectors: **E1's spike output must include a build-vs-adopt
 verdict on MCP servers / unified-API vendors (Composio, Nango, Merge) for the
@@ -104,6 +106,96 @@ connector layer.** If adopt wins, Morphic is the interview + judgment + trust
 layer over commodity connectors, and the vendor roadmap collapses to "whatever
 has an MCP server." Hand-rolling a 2-week connector that a commodity layer
 gives away is negative-value work.
+
+## YC RFS positioning + agent-surface decision (added 2026-07-04)
+
+Answers to the YC RFS "dynamic software interfaces" questions
+(ycombinator.com/rfs#dynamic-software-interfaces), settled in founder
+discussion 2026-07-04. These are positioning statements for the application
+and standing constraints for the build.
+
+### The three RFS questions
+
+1. **How does a developer make software accessible to a user's agents?**
+   The delivery unit shifts from "app" to "capability contract." Morphic's
+   manifest + connector split is the answer: the manifest (declarative JSON,
+   zod-validated, versioned) declares objects/fields, taxonomy, registered
+   safe actions with safety tiers, auth, and the question tree; the connector
+   (code module `{ ingest, executors, capabilityCheck }`) fulfills it. Agents
+   consume the contract — never the UI, never a binary. UI stops being a
+   shipped artifact and becomes a runtime compilation target.
+2. **Source code or packaged binaries?** Neither — false dichotomy. Source is
+   too much (agents need schemas + action semantics, not the vendor's stack;
+   vendors will never ship source anyway); binaries are too opaque (no
+   introspection, no safe composition). Versioned declarative contracts are
+   the right altitude: the schema IS the interface, and schema validation
+   (zod) replaces code audit as the trust boundary. Invalid spec → vendor
+   default app, never a blank screen.
+3. **Front-end only, or middleware on the fly?** Middleware is where the
+   value is — but bounded and tiered, mirroring the manifest tiers: Tier 0
+   visual (views/layout/filter — commodity, any generative-UI tool),
+   Tier 1 judgment middleware (enrichment taxonomy with evidence +
+   confidence — the moat; required by the v0 bar), Tier 2 action middleware
+   (registered safe writes, preview + confirm, idempotency, audit log),
+   Tier 3 elicitation (the interview compiles intent into all of the above).
+   Position: arbitrary code-gen is the wrong mechanism for on-the-fly
+   middleware — un-evalable, un-trustable. Bounded composition over declared
+   capabilities covers most real use-cases with trust intact. Everyone else
+   picks frontend-only (safe, shallow) or code-gen (deep, untrustworthy);
+   Morphic's bet is that tiered capability contracts thread the needle.
+
+### Decision: Morphic IS the agent (v1), not the surface FOR agents
+
+Two shapes were weighed: (A) Morphic is the agent — it interviews, composes,
+and renders; the user brings nothing. (B) Morphic is infrastructure a user's
+OWN coding agent targets (manifest + runtime exposed, e.g. as an MCP surface).
+
+**Decided: A for v1.** Target users (business tool users) have no coding
+agent and won't in v1's lifetime; developers who have agents don't need
+Morphic. A owns the trust moat (evidence, confidence, safe actions, interview
+corpus) and is demoable and priceable. B has fatal v1 problems: chicken-egg
+distribution and a standards war (MCP, A2UI) a solo founder loses by default.
+
+Not actually a fork: Morphic-as-agent already consumes the same contract a
+foreign agent would, so B is an exposure decision, not a different product
+("headless Morphic").
+
+**Standing architecture constraint (costs ~nothing now, refactor later):**
+the app-spec + action layer stays PRODUCER-NEUTRAL — nothing may assume
+Morphic's own interview is the only spec producer. A foreign agent producing
+a valid app-spec through an exposed endpoint must remain structurally
+possible. Already nearly true (compile is a pure function; zod validates any
+producer) — keep it true. Record the agent-facing-surface decision at E8-pre
+alongside the A2UI verdict.
+
+**Flip trigger:** if the E1 spike or the five validation sessions surface
+real users already driving coding agents against their SaaS and wanting
+persistence/safety, B jumps the queue.
+
+**One-line RFS narrative:** Morphic is the agent for users who don't have
+one, and the trust runtime for agents when users do. One contract layer
+serves both.
+
+### Threat #5 detail: sandbox-plugin hosts (observed 2026-07-04)
+
+Example: dynamic-software.rhys.dev — a running host app that a user's coding
+agent extends at runtime. The agent writes a REAL plugin (own backend code,
+private storage, iframe UI) and POSTs it to the live host; sandboxing
+contains it; no redeploy. Opposite end of the same RFS:
+
+- Their user: a developer who already has a coding agent. Morphic's user:
+  has none.
+- Their safety bet: let the agent write anything, wall it off (sandbox).
+  Morphic's: never let anything unapproved in (schema + registered actions),
+  so no wall needed.
+- Their substrate: an empty host app. Morphic's: the user's real vendor data.
+
+Watch item: if BYO-agent + sandbox becomes broadly trusted, the "arbitrary
+code is unsafe" half of Morphic's pitch weakens. Counter (stable): a sandbox
+protects the HOST app, not the user's HubSpot — writes to real business data
+need the approved-parts model regardless. Application-ready contrast line:
+"others answer this RFS by giving developer agents a sandbox; we answer it
+for the person who has no agent, over data where sandboxing isn't enough."
 
 ## Success criteria
 

@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { pathToFileURL } from "node:url";
 import { loadDotEnv } from "../env.js";
 import { buildDeps } from "../pipeline/deps.js";
 import { syncOnce } from "../pipeline/sync.js";
@@ -11,6 +12,7 @@ import { buildNotifier, vapidPublicKey } from "../notify/build-notifier.js";
 import { pushNewActions, sendDigestIfDue, sendDigestNow } from "../notify/notify.js";
 import { digestHourFrom } from "../notify/schedule.js";
 import { PushSubscriptionJson } from "../notify/types.js";
+import { HOST, allowedOrigin, isAuthorized, resolveApiToken } from "./auth.js";
 
 // Minimal API the PWA reads from (design: the app renders the classified spine).
 // Routes:
@@ -25,31 +27,65 @@ import { PushSubscriptionJson } from "../notify/types.js";
 // The Vite dev server proxies /api here, so no CORS config is needed in dev; we
 // still send permissive headers for standalone use.
 
-loadDotEnv();
-const deps = buildDeps();
-// One generator for the process. Claude when an API key is present; the keyless
-// mock otherwise, so the endpoint still reshapes common instructions offline.
-const generator = buildGenerator();
-// Gmail writer for T7 actions. Real when a refresh token is present, else a
-// no-op mock (see buildWriter) so local dogfooding never mutates a mailbox.
-const writer = buildWriter();
-// T8 notify: subscriptions + already-pushed ids live in their own small state
-// file; the notifier is real Web Push only when VAPID keys are configured.
-const notifyState = new JsonFileNotifyState("data/notify.json");
-const notifier = buildNotifier(notifyState);
-const notifyDeps = { store: deps.store, state: notifyState, notifier };
-const DIGEST_HOUR = digestHourFrom();
-const PORT = Number(process.env.PORT ?? "8787");
+// Everything the request handler needs, injected so tests can drive it with
+// fakes and a fixed token instead of the real Gmail/Claude wiring.
+export interface HandlerCtx {
+  deps: ReturnType<typeof buildDeps>;
+  generator: ReturnType<typeof buildGenerator>;
+  writer: ReturnType<typeof buildWriter>;
+  notifyDeps: {
+    store: ReturnType<typeof buildDeps>["store"];
+    state: JsonFileNotifyState;
+    notifier: ReturnType<typeof buildNotifier>;
+  };
+  token: string;
+  origin: string;
+}
 
-const server = createServer((req, res) => {
-  void handle(req, res).catch((err) => sendError(res, err));
-});
+// Build the real process context from env (Gmail + Claude + file stores).
+function buildCtx(): HandlerCtx {
+  const deps = buildDeps();
+  // One generator for the process. Claude when an API key is present; the
+  // keyless mock otherwise, so the endpoint still reshapes common instructions.
+  const generator = buildGenerator();
+  // Gmail writer for T7 actions. Real when a refresh token is present, else a
+  // no-op mock (see buildWriter) so local dogfooding never mutates a mailbox.
+  const writer = buildWriter();
+  // T8 notify: subscriptions + already-pushed ids live in their own small state
+  // file; the notifier is real Web Push only when VAPID keys are configured.
+  const notifyState = new JsonFileNotifyState("data/notify.json");
+  const notifier = buildNotifier(notifyState);
+  return {
+    deps,
+    generator,
+    writer,
+    notifyDeps: { store: deps.store, state: notifyState, notifier },
+    token: resolveApiToken(),
+    origin: allowedOrigin(),
+  };
+}
 
-async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  cors(res);
-  const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
+// The HTTP request handler as a pure function of its context. Exported for tests
+// so unauthenticated-access assertions run without touching a real mailbox.
+export function createHandler(ctx: HandlerCtx) {
+  return (req: IncomingMessage, res: ServerResponse): void => {
+    void handle(ctx, req, res).catch((err) => sendError(res, err));
+  };
+}
 
+async function handle(ctx: HandlerCtx, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const { deps, generator, writer, notifyDeps } = ctx;
+  cors(res, ctx.origin);
+  const url = new URL(req.url ?? "/", `http://localhost`);
+
+  // Preflight carries no Authorization header by design — answer it before the
+  // auth gate, then let the real request (which does carry the token) through.
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
+
+  // Bearer gate: no valid local token, no access to mail or actions.
+  if (!isAuthorized(req.headers.authorization, ctx.token)) {
+    return sendJson(res, 401, { error: "unauthorized" });
+  }
 
   if (req.method === "GET" && url.pathname === "/api/emails") {
     return sendJson(res, 200, {
@@ -75,7 +111,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === "POST" && url.pathname === "/api/push/subscribe") {
     const parsed = PushSubscriptionJson.safeParse(await readJson(req));
     if (!parsed.success) return sendJson(res, 400, { error: "bad subscription" });
-    const added = notifyState.addSubscription(parsed.data);
+    const added = notifyDeps.state.addSubscription(parsed.data);
     return sendJson(res, 200, { added });
   }
 
@@ -83,7 +119,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const body = (await readJson(req)) as { endpoint?: unknown } | null;
     const endpoint = typeof body?.endpoint === "string" ? body.endpoint : "";
     if (!endpoint) return sendJson(res, 400, { error: "endpoint required" });
-    return sendJson(res, 200, { removed: notifyState.removeSubscription(endpoint) });
+    return sendJson(res, 200, { removed: notifyDeps.state.removeSubscription(endpoint) });
   }
 
   if (req.method === "POST" && url.pathname === "/api/digest") {
@@ -137,21 +173,41 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(raw);
 }
 
-function cors(res: ServerResponse): void {
-  res.setHeader("access-control-allow-origin", "*");
+// CORS locked to the single dev origin (no `*`), so a page on any other origin
+// can't read this API from the user's browser. `vary: origin` keeps caches from
+// serving these headers to the wrong origin.
+function cors(res: ServerResponse, origin: string): void {
+  res.setHeader("access-control-allow-origin", origin);
+  res.setHeader("vary", "origin");
   res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
-  res.setHeader("access-control-allow-headers", "content-type");
+  res.setHeader("access-control-allow-headers", "content-type, authorization");
 }
 
-server.listen(PORT, () => {
-  console.log(`API on http://localhost:${PORT}  (GET /api/emails, POST /api/sync)`);
-  console.log(`Store: ${deps.store.all().length} email(s) loaded from data/spine.json`);
-  console.log(`Notify: ${vapidPublicKey() ? "web push" : "mock (set VAPID keys to enable)"}, digest at ${DIGEST_HOUR}:00`);
-});
+// Boot the real server unless imported (e.g. by tests), which only want the
+// handler factory.
+function main(): void {
+  loadDotEnv();
+  const ctx = buildCtx();
+  const DIGEST_HOUR = digestHourFrom();
+  const PORT = Number(process.env.PORT ?? "8787");
 
-// Daily digest: check once a minute whether this tick crossed the digest hour.
-// The check is pure and cheap; the send happens at most once per day.
-const digestTimer = setInterval(() => {
-  sendDigestIfDue(notifyDeps, DIGEST_HOUR).catch((err) => console.error("digest failed:", err));
-}, 60_000);
-digestTimer.unref(); // never keep the process alive just for the timer
+  const server = createServer(createHandler(ctx));
+  server.listen(PORT, HOST, () => {
+    console.log(`API on http://${HOST}:${PORT}  (GET /api/emails, POST /api/sync)`);
+    console.log(`Auth: local bearer token required (data/.api-token); CORS origin ${ctx.origin}`);
+    console.log(`Store: ${ctx.deps.store.all().length} email(s) loaded from data/spine.json`);
+    console.log(`Notify: ${vapidPublicKey() ? "web push" : "mock (set VAPID keys to enable)"}, digest at ${DIGEST_HOUR}:00`);
+  });
+
+  // Daily digest: check once a minute whether this tick crossed the digest hour.
+  // The check is pure and cheap; the send happens at most once per day.
+  const digestTimer = setInterval(() => {
+    sendDigestIfDue(ctx.notifyDeps, DIGEST_HOUR).catch((err) => console.error("digest failed:", err));
+  }, 60_000);
+  digestTimer.unref(); // never keep the process alive just for the timer
+}
+
+// tsx runs this file directly; vitest imports it. Only boot in the former.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

@@ -84,19 +84,27 @@ Each connector is a package that registers one manifest with the engine core:
   servers / unified-API vendors** (Composio, Nango, Merge) for the connector
   layer, and a reuse-vs-rebuild verdict on the email-shaped spine (does
   HubSpot data fight the existing abstractions?).
-- [ ] **E2 (P1)** — spine — Extract a vendor-neutral `Item` (id, vendorId,
+- [x] **E2 (P1, done 2026-07-04)** — spine — Extract a vendor-neutral `Item` (id, vendorId,
   objectType, title, parties, timestamps, dueDate?, sourceRef) with per-vendor
   typed payloads; migrate `EmailMeta`/`ClassifiedEmail` onto it strangler-style.
   Gmail eval gate stays green throughout.
+  **Shipped in `src/spine/item.ts`:** `Item<TPayload>` + `itemSchema`/`Party`;
+  `EmailMeta extends Item<GmailPayload>` keeping flat email fields as views onto
+  neutral slots; slot names match manifest `NeutralSlot`/`NEUTRAL_QUERY_AXES`.
+  `makeEmailMeta()` is the single flat→Item mapping point.
 - [ ] **E3 (P1)** — enrich — Taxonomy-as-config: labels + prompt template move
   into the vendor manifest; Gmail taxonomy becomes config #1, HubSpot config #2.
   Include-only prefilter and degraded mode stay engine-level (vendor-agnostic).
 - [ ] **E4 (P2)** — actions — Declarative action registry with safety tiers;
   re-register Gmail done/archive/snooze; add HubSpot create-task / add-note /
   update-deal-stage.
-- [ ] **E5 (P2)** — planner — View-spec field catalog resolved from the
+- [x] **E5 (P2, done 2026-07-04)** — planner — View-spec field catalog resolved from the
   manifest instead of the hardcoded enums in `src/viewspec/types.ts`; invalid
   spec still falls back to the vendor's default view.
+  **Shipped in `src/viewspec/`:** `catalog.ts` (`fieldCatalogFromManifest`),
+  `default-catalog.ts` (Gmail catalog + `assertCatalogsMatch` drift guard),
+  `viewSpecSchemaFor(catalog)` builds the ViewSpec zod schema per manifest.
+  Tier<2 manifest → group-only catalog → any real spec falls back to default.
 - [ ] **E6 (P2)** — eval — Frozen HubSpot corpus + CI gate mirroring the Gmail
   eval harness; measure classification quality per vendor, not globally.
 - [ ] **E7 (P3)** — retro + connector #3 go/no-go — Measure time-to-connector

@@ -1,13 +1,34 @@
-# gmail-triage
+# Morphic — the AI Forward-Deployed Engineer
 
-AI action triage for Gmail. Surfaces only the emails you owe a reply or action on,
-keeps the rest one tap away, and lets an agent reshape the view. Students are the
-launch beachhead; the tool is generic to any Gmail user.
+Everyone lives inside vendor SaaS (Gmail, HubSpot, Zendesk, Shopify, Jira…)
+whose one-size-fits-all UI never matches how any one person actually works.
+Today the fix exists only at the top of the market: a human forward-deployed
+engineer sits with the client, asks what they need, and builds custom software
+over the vendor's data. It doesn't scale down.
 
-Planning and design: [docs/planning/](docs/planning/). Release history:
-[CHANGELOG.md](CHANGELOG.md). Deferred work: [TODOS.md](TODOS.md).
+Morphic does that job with an agent: **connect a vendor account → the engine
+interviews you like a human FDE would → it assembles your custom app over that
+vendor's data and actions, on the spot.** Per-user software, no engineer.
 
-## Status
+Generated apps are composed from schema-validated app-specs and registered
+safe actions declared in a per-vendor manifest — bounded composition, not
+arbitrary code-gen. The moat is persistent, validated, *trusted* apps
+(evidence + confidence + safe actions), not one-off view generation.
+
+**The engine is the product. The malleable Gmail inbox below is instance #1 —
+proof, not the point.**
+
+Planning and design: [docs/planning/](docs/planning/) — start with
+[product.md](docs/planning/product.md) (product definition, YC RFS
+positioning, the locked plan). Release history: [CHANGELOG.md](CHANGELOG.md).
+Deferred work: [TODOS.md](TODOS.md).
+
+## Instance #1: Gmail action triage
+
+AI action triage for Gmail. Surfaces only the emails you owe a reply or action
+on, keeps the rest one tap away, and lets an agent reshape the view.
+
+### Status
 
 The full v1 pipeline is built and tested end to end:
 
@@ -22,7 +43,10 @@ PWA action queue (T5), NL malleable views (T6), write actions (T7), notification
 (T8), and per-card trust/confidence (T9). Remaining: Google OAuth verification +
 CASA (T10, gates public launch) and growing the eval corpus.
 
-## Run
+Next up on the engine track: vendor-neutral refactor + HubSpot as connector #2
+([docs/planning/fde-engine.md](docs/planning/fde-engine.md)).
+
+### Run
 
 ```bash
 npm install
@@ -39,7 +63,7 @@ product is built around: change the classifier, run `npm run eval`, read the num
 > hand-labeled Gmail emails (see "The Assignment" in the design doc) before the
 > recall number means anything.
 
-## Layout
+### Layout
 
 | Path | What |
 |------|------|
@@ -55,7 +79,7 @@ product is built around: change the classifier, run `npm run eval`, read the num
 | `src/server/` | Local API the PWA reads (`npm run server`) |
 | `eval/` | Frozen labeled corpus |
 
-## Key invariants
+### Key invariants
 
 - **No email bodies are persisted.** Bodies are read transiently for classification
   and dropped; only metadata + a short evidence snippet survive into the spine.
@@ -64,7 +88,7 @@ product is built around: change the classifier, run `npm run eval`, read the num
 - **Recall over precision.** A false positive is a glance; a false negative is the
   missed email that costs you.
 
-## Notifications (T8)
+### Notifications (T8)
 
 Two channels, both body-free:
 
@@ -80,5 +104,9 @@ notifications through a mock instead of pushing.
 
 ## Next
 
-- T10: Google OAuth verification + CASA (write scope) — gates public launch.
-- Grow the eval corpus from the 10-email seed to 200+ hand-labeled emails.
+- Engine: E1 spike (HubSpot + build-vs-adopt verdict on MCP/unified-API
+  connectors) and the five manual FDE interview sessions that gate E8
+  ([docs/planning/product.md](docs/planning/product.md), "The Assignment").
+- Gmail track: T10 Google OAuth verification + CASA (write scope) — gates
+  public launch; grow the eval corpus from the 10-email seed to 200+
+  hand-labeled emails.

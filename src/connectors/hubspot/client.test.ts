@@ -40,6 +40,33 @@ describe("HubSpotClient", () => {
     await expect(new HubSpotClient("t", impl).list("tickets", [])).rejects.toBeInstanceOf(HubSpotRateLimitError);
   });
 
+  it("throws a plain Error with the body text on other non-ok statuses", async () => {
+    const { impl } = fakeFetch(400, { message: "bad property" });
+    const err = await new HubSpotClient("t", impl).list("deals", []).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(HubSpotAuthError);
+    expect(err).not.toBeInstanceOf(HubSpotRateLimitError);
+    expect((err as Error).message).toContain("400");
+    expect((err as Error).message).toContain("bad property");
+  });
+
+  it("leaves retryAfterMs undefined when 429 has no usable retry-after header", async () => {
+    const bare = await new HubSpotClient("t", fakeFetch(429).impl).list("contacts", []).catch((e: unknown) => e);
+    expect((bare as HubSpotRateLimitError).retryAfterMs).toBeUndefined();
+    const garbage = await new HubSpotClient("t", fakeFetch(429, {}, { "retry-after": "soon" }).impl)
+      .list("contacts", [])
+      .catch((e: unknown) => e);
+    expect((garbage as HubSpotRateLimitError).retryAfterMs).toBeUndefined();
+  });
+
+  it("defaults missing page fields instead of crashing on malformed responses", async () => {
+    const empty = await new HubSpotClient("t", fakeFetch(200, {}).impl).list("deals", []);
+    expect(empty.records).toEqual([]);
+    expect(empty.nextAfter).toBeUndefined();
+    const sparse = await new HubSpotClient("t", fakeFetch(200, { results: [{ id: 7 }] }).impl).list("deals", []);
+    expect(sparse.records[0]).toEqual({ id: "7", properties: {}, createdAt: "", updatedAt: "", archived: false });
+  });
+
   it("sends the search filter on the vendor's per-type last-modified property", async () => {
     const { impl, calls } = fakeFetch(200, { results: [] });
     const client = new HubSpotClient("t", impl);

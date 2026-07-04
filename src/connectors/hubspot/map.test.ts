@@ -41,6 +41,21 @@ describe("toItem", () => {
     const item = toItem("tickets", record({ subject: "Bug" }), "12345");
     expect(item.sourceRef).toBe("https://app.hubspot.com/contacts/12345/record/0-5/42");
   });
+
+  it("maps a company with name/domain/id title fallbacks and name-gated parties", () => {
+    const named = toItem("companies", record({ name: "Acme", lifecyclestage: "customer" }));
+    expect(named.title).toBe("Acme");
+    expect(named.parties).toEqual([{ name: "Acme" }]);
+    expect(named.status).toBe("customer");
+    expect(toItem("companies", record({ domain: "acme.com" })).title).toBe("acme.com");
+    const bare = toItem("companies", record({}));
+    expect(bare.title).toBe("company 42");
+    expect(bare.parties).toEqual([]);
+  });
+
+  it("falls back to the generic HubSpot URL when portalId is unknown", () => {
+    expect(toItem("deals", record({ dealname: "D" })).sourceRef).toBe("https://app.hubspot.com");
+  });
 });
 
 describe("isoOrUndefined", () => {

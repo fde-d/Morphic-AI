@@ -76,7 +76,7 @@ Each connector is a package that registers one manifest with the engine core:
 
 ## Engine tasks
 
-- [ ] **E1 (P1)** — spike — HubSpot read-only connector on a branch: OAuth +
+- [x] **E1 (P1, done 2026-07-04 — findings in spike-e1-hubspot.md)** — spike — HubSpot read-only connector on a branch: OAuth +
   pull contacts/companies/deals/tasks/tickets via the CRM API into a second
   `Ingest`-style port; render a basic dashboard. Timeboxed; throwaway allowed.
   Output is a list of the abstractions the second vendor actually forces,

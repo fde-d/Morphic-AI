@@ -16,6 +16,8 @@
     "gmail:auth": "tsx src/ingest/gmail/authorize.ts",
     "gmail:poll": "tsx src/ingest/gmail/poll-once.ts",
     "sync": "tsx src/pipeline/sync-cli.ts",
+    "hubspot:pull": "tsx src/connectors/hubspot/pull-once.ts",
+    "hubspot:dashboard": "tsx src/connectors/hubspot/dashboard.ts",
     "server": "tsx src/server/server.ts"
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import { ActionClass } from "../spine/types.js";
+import { ActionClass, makeEmailMeta } from "../spine/types.js";
 import type { RawMessage } from "../ingest/types.js";
 
 // ============================================================================
@@ -42,7 +42,7 @@ export async function loadCorpus(path: string): Promise<CorpusEntry[]> {
     }
     const row = LabeledRow.parse(parsed);
     const message: RawMessage = {
-      meta: {
+      meta: makeEmailMeta({
         id: row.id,
         threadId: row.id,
         from: row.from,
@@ -50,7 +50,7 @@ export async function loadCorpus(path: string): Promise<CorpusEntry[]> {
         snippet: row.body.slice(0, 120),
         receivedAt: row.receivedAt,
         gmailLabelIds: row.gmailLabelIds,
-      },
+      }),
       body: row.body,
       threadContext: row.threadContext,
     };

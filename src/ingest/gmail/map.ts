@@ -1,4 +1,4 @@
-import type { EmailMeta } from "../../spine/types.js";
+import { makeEmailMeta, type EmailMeta } from "../../spine/types.js";
 import type { RawMessage } from "../types.js";
 import type { GmailHeader, GmailMessage, GmailPart, GmailThread } from "./port.js";
 
@@ -57,7 +57,10 @@ function findPart(part: GmailPart, mimeType: string): GmailPart | undefined {
 
 export function toEmailMeta(msg: GmailMessage): EmailMeta {
   const headers = msg.payload?.headers;
-  return {
+  // EmailMeta is now the Gmail specialization of the neutral Item (E2).
+  // makeEmailMeta fills the neutral slots (title, parties, timestamps, sourceRef,
+  // payload) from these flat Gmail fields and keeps the flat views in sync.
+  return makeEmailMeta({
     id: msg.id,
     threadId: msg.threadId,
     from: parseFrom(header(headers, "From")),
@@ -65,7 +68,7 @@ export function toEmailMeta(msg: GmailMessage): EmailMeta {
     snippet: msg.snippet ?? "",
     receivedAt: receivedAt(msg),
     gmailLabelIds: msg.labelIds ?? [],
-  };
+  });
 }
 
 function receivedAt(msg: GmailMessage): string {

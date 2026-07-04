@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { mapLimit, syncOnce } from "./sync.js";
 import { InMemorySpineStore } from "../spine/store.js";
-import { Classification } from "../spine/types.js";
+import { Classification, makeEmailMeta } from "../spine/types.js";
 import type { Classifier } from "../classify/types.js";
 import type { Ingest, IngestBatch, RawMessage } from "../ingest/types.js";
 
 function raw(id: string): RawMessage {
   return {
-    meta: {
+    meta: makeEmailMeta({
       id,
       threadId: `t-${id}`,
       from: { name: id, email: `${id}@x.com` },
@@ -15,7 +15,7 @@ function raw(id: string): RawMessage {
       snippet: "…",
       receivedAt: "2026-07-01T00:00:00Z",
       gmailLabelIds: [],
-    },
+    }),
     body: `body ${id}`,
     threadContext: [],
   };

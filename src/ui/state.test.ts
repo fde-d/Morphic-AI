@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Classification, toClassifiedEmail } from "../spine/types.js";
-import type { ActionClass, ClassifiedEmail, EmailMeta } from "../spine/types.js";
+import type { ActionClass, ClassifiedEmail, GmailEmailFields } from "../spine/types.js";
 import { buildInbox } from "./state.js";
 
 function make(
@@ -8,7 +8,7 @@ function make(
   actionClass: ActionClass,
   opts: { confidence?: number; dueDate?: string | null } = {},
 ): ClassifiedEmail {
-  const meta: EmailMeta = {
+  const meta: GmailEmailFields = {
     id,
     threadId: `t-${id}`,
     from: { name: id, email: `${id}@example.com` },

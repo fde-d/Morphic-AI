@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Classification, toClassifiedEmail } from "../spine/types.js";
-import type { ActionClass, ClassifiedEmail, EmailMeta } from "../spine/types.js";
+import type { ActionClass, ClassifiedEmail, GmailEmailFields } from "../spine/types.js";
 import { buildDigest, pushPayloadFor, selectPushable } from "./select.js";
 
 const NOW = new Date("2026-07-01T12:00:00Z");
@@ -10,7 +10,7 @@ function make(
   actionClass: ActionClass,
   opts: { confidence?: number; dueDate?: string | null; snoozedUntil?: string } = {},
 ): ClassifiedEmail {
-  const meta: EmailMeta = {
+  const meta: GmailEmailFields = {
     id,
     threadId: `t-${id}`,
     from: { name: `From ${id}`, email: `${id}@example.com` },

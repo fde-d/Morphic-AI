@@ -3,6 +3,38 @@
 All notable changes to gmail-triage are documented here.
 Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
 
+## [0.1.4.0] - 2026-07-04
+
+### Added
+
+- E2 spine: vendor-neutral `Item` (`src/spine/item.ts`) — the payload-free
+  primitive every connector's objects become (`id`, `vendorId`, `objectType`,
+  `title`, `parties[]`, `createdAt`/`updatedAt`, optional `dueDate`/`status`,
+  `sourceRef`, typed `payload`). Slot names match the manifest's `NeutralSlot` /
+  `NEUTRAL_QUERY_AXES`, so E2 and E-M agree on the field catalog by construction.
+  `itemSchema(payloadSchema)` keeps zod the trust boundary for persisted Items.
+- E5 planner: manifest-driven field catalog (`src/viewspec/catalog.ts`,
+  `default-catalog.ts`). The filter/group/sort enums are resolved from the loaded
+  vendor manifest via `fieldCatalogFromManifest` + `viewSpecSchemaFor(catalog)`
+  instead of hardcoded in `viewspec/types.ts`, so a second connector's planner
+  learns its axes from ITS manifest with no viewspec edit (proof-bar decision 4).
+  A startup drift guard (`assertCatalogsMatch`) fails loudly if the bundled Gmail
+  manifest and the literal default catalog disagree.
+
+### Changed
+
+- E2 strangler migration: `EmailMeta` now extends `Item<GmailPayload>` and keeps
+  its flat email fields (`from`/`subject`/`receivedAt`/…) as backward-compatible
+  views onto the neutral slots. `makeEmailMeta()` is the single flat→Item mapping
+  point (Gmail mapper, mock/eval corpus, test helpers). Every existing Gmail
+  consumer (spine, ui, notify, actions, viewspec) compiles unchanged.
+- Gmail manifest `fieldCatalog` now declares the full axis set the planner uses
+  (`actionType`/`importance`/`party` added); the derived catalog is byte-identical
+  to the pre-E5 hardcoded enums (enforced by the drift guard + tests).
+- `NEUTRAL_QUERY_AXES` gains `party`/`actionType`/`importance`.
+- Gmail recall eval gate stays green (recall 100%) through the migration; 223
+  tests pass, typecheck + build + `manifest:check` (2/2) green.
+
 ## [0.1.3.0] - 2026-07-04
 
 ### Added

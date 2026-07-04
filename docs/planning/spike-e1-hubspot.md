@@ -1,11 +1,14 @@
 # Spike E1 — HubSpot read-only connector (findings)
 
 Status: code landed on `spike/e1-hubspot-connector` (client + ingest + map +
-dashboard, 16 tests). Real-data pull pending a HubSpot private-app token
-(`HUBSPOT_TOKEN` in `.env`, then `npm run hubspot:pull && npm run
-hubspot:dashboard`). Everything below is forced by the API shape and the code,
-not by data volume, so the abstractions list stands; re-check the two flagged
-items after the first real pull.
+dashboard, 16 tests). **Real-data pull verified 2026-07-04** against portal
+343416056 (developer test account): full pull, incremental pull (search path,
+cursor kept on empty delta), field mapping (names, lifecycle status, epoch→ISO
+due dates, portal deep links) all correct on live data. Both flagged items
+resolved — see findings 8 and 9. Remaining data gap: the test account ships
+with only 2 sample contacts + 2 tasks (no deals/companies/tickets), so the
+deals-by-stage dashboard view is exercised by fixture only; volume behavior is
+budgeted (finding 9), not measured — fold measurement into E6 corpus work.
 
 ## What was built
 
@@ -56,10 +59,23 @@ items after the first real pull.
    `for objectType × pages`, with per-type properties + last-modified prop —
    another manifest-driven piece.
 
-Flagged for the real pull: (a) associations (deal ↔ contact) — parties for
-deals/tickets arrive empty until we pull associations; that's an extra API
-call per type and may deserve engine support; (b) rate-limit behavior at
-volume (190 req/10s private-app budget vs 5 types × pages).
+8. **Incremental pulls force a merging store, not a snapshot file.** Hit in
+   practice on the first real incremental run: the pull CLI overwrote its
+   output file with the (empty) delta and wiped the dataset. An incremental
+   port returns only what changed; whatever consumes it must merge by id.
+   The spine store already does exactly this for Gmail (dedupe on thread /
+   message id) — E2 must keep upsert-by-`ConnectorItem.id` as the store's
+   contract, and no engine tool should treat a pull result as complete state.
+9. **Associations are a manifest-declared join, hydrated in batch.**
+   (Was flagged item a.) Verified live: tasks/deals/tickets arrive with
+   `parties: []`; `GET /crm/v4/objects/tasks/{id}/associations/contacts`
+   returns the linked contact ids with plain read scopes, and
+   `POST /crm/v4/associations/{from}/{to}/batch/read` hydrates up to 1000
+   records per call. Engine shape: the manifest declares which associations
+   fill `parties`, the engine batch-hydrates after each pull. Cost math
+   (also closes flagged item b): a 10k-record portal ≈ 100 list pages + ~10
+   batch association calls against a 190 req/10s budget — rate limits are
+   not a v1 risk; measure for real when the E6 HubSpot corpus lands.
 
 ## Build-vs-adopt: MCP servers / unified-API vendors (Composio, Nango, Merge)
 
@@ -102,11 +118,12 @@ typed store → classify → view-spec); it fights the *email nouns*. Specifical
 
 ## Next
 
-1. User: create HubSpot dev account + private app token → `npm run
-   hubspot:pull` on real data → close out the two flagged items (associations,
-   rate limits).
+1. Optional: seed deals/tickets in the test account (UI, or temporarily grant
+   write scopes and seed via API) to see the deals-by-stage dashboard on live
+   data. Not required to act on the findings — nothing above depends on it.
 2. E-M (manifest zod schema) can start now — `PROPERTIES`,
-   `LAST_MODIFIED_PROP`, and the taxonomy draft are its first three fields.
+   `LAST_MODIFIED_PROP`, the taxonomy draft, and the association joins
+   (finding 9) are its first four fields.
 3. E2 spec is effectively written by `ConnectorItem` — promote it out of the
    connector into `src/spine/` and strangle `EmailMeta` onto it, Gmail eval
-   gate green throughout.
+   gate green throughout. Store contract: upsert by id (finding 8).

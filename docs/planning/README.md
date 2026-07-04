@@ -1,5 +1,24 @@
 # Planning
 
+## Vision
+
+**Morphic is the AI Forward-Deployed Engineer.** Everyone lives inside vendor
+SaaS (HubSpot, Zendesk, Shopify, Gmail, Jira…) whose one-size-fits-all UI never
+matches how any one person actually works. Today the fix exists only at the top
+of the market: a human FDE sits with the client, asks what they need, and builds
+custom software over the vendor's data. It doesn't scale down.
+
+Morphic does that job with an agent: **connect a vendor account → the engine
+interviews you like a human FDE would → it assembles your custom app over that
+vendor's data and actions, on the spot.** Per-user software, no engineer.
+
+The engine is the product. The malleable Gmail inbox is instance #1 — proof, not
+the point. The moat is persistent, validated, *trusted* apps (evidence +
+confidence + safe actions), not one-off view generation a chat agent can fake.
+
+12-month ideal: 5–10 connectors, minutes-to-app, a compounding interview corpus,
+per-seat monetization.
+
 The thinking behind this project, shared so the team works from one source of truth.
 Produced with gstack (office-hours → CEO → eng → design review).
 

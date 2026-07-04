@@ -18,6 +18,7 @@
     "sync": "tsx src/pipeline/sync-cli.ts",
     "hubspot:pull": "tsx src/connectors/hubspot/pull-once.ts",
     "hubspot:dashboard": "tsx src/connectors/hubspot/dashboard.ts",
+    "manifest:check": "tsx src/manifest/check-cli.ts",
     "server": "tsx src/server/server.ts"
   },
   "dependencies": {

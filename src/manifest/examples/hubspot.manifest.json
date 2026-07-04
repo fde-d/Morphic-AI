@@ -1,0 +1,98 @@
+{
+  "$comment": "Connector #2, HubSpot — Tier 0 (read-only), exactly what the E1 spike shipped: pull five object types, render a dashboard, no enrichment/planner/write layers yet (those arrive with E3/E5/E4 and bump the tier). Its fields + lastModifiedProp mirror PROPERTIES + LAST_MODIFIED_PROP in src/connectors/hubspot/types.ts; the JSON↔code seam check (hubspotCodeBinding) fails if the two ever drift. This is the finding-6/finding-4 guardrail as a test.",
+  "vendorId": "hubspot",
+  "displayName": "HubSpot",
+  "tier": 0,
+
+  "auth": {
+    "$comment": "Spike used a single-tenant private-app Bearer token; multi-tenant OAuth is deferred (client.ts). private-app-token needs no authUrl/tokenUrl.",
+    "strategy": "private-app-token",
+    "scopes": [
+      "crm.objects.contacts.read",
+      "crm.objects.companies.read",
+      "crm.objects.deals.read",
+      "crm.objects.tickets.read",
+      "crm.objects.tasks.read"
+    ]
+  },
+
+  "limits": {
+    "$comment": "HubSpot private apps: 190 requests / 10s burst (errors.ts). Drives the shared engine backoff (spike finding 5).",
+    "maxRequests": 190,
+    "windowMs": 10000
+  },
+
+  "objectTypes": [
+    {
+      "$comment": "lastModifiedProp is `lastmodifieddate` on contacts but `hs_lastmodifieddate` everywhere else (spike finding 4) — declared per-object, and included in fields so the engine knows the property exists.",
+      "name": "contacts",
+      "lastModifiedProp": "lastmodifieddate",
+      "fields": [
+        { "name": "firstname", "kind": "string" },
+        { "name": "lastname", "kind": "string" },
+        { "name": "email", "kind": "string", "mapsTo": "party" },
+        { "name": "lifecyclestage", "kind": "string", "mapsTo": "status" },
+        { "name": "hs_lead_status", "kind": "string" },
+        { "name": "lastmodifieddate", "kind": "date" }
+      ]
+    },
+    {
+      "name": "companies",
+      "lastModifiedProp": "hs_lastmodifieddate",
+      "fields": [
+        { "name": "name", "kind": "string", "mapsTo": "title" },
+        { "name": "domain", "kind": "string" },
+        { "name": "industry", "kind": "string" },
+        { "name": "lifecyclestage", "kind": "string", "mapsTo": "status" },
+        { "name": "hs_lastmodifieddate", "kind": "date" }
+      ]
+    },
+    {
+      "name": "deals",
+      "lastModifiedProp": "hs_lastmodifieddate",
+      "fields": [
+        { "name": "dealname", "kind": "string", "mapsTo": "title" },
+        { "name": "amount", "kind": "number" },
+        { "name": "dealstage", "kind": "string", "mapsTo": "status" },
+        { "name": "pipeline", "kind": "string" },
+        { "name": "closedate", "kind": "date", "mapsTo": "dueDate" },
+        { "name": "hubspot_owner_id", "kind": "id" },
+        { "name": "hs_lastmodifieddate", "kind": "date" }
+      ]
+    },
+    {
+      "name": "tasks",
+      "lastModifiedProp": "hs_lastmodifieddate",
+      "fields": [
+        { "name": "hs_task_subject", "kind": "string", "mapsTo": "title" },
+        { "name": "hs_task_body", "kind": "string" },
+        { "name": "hs_task_status", "kind": "string", "mapsTo": "status" },
+        { "name": "hs_task_priority", "kind": "string" },
+        { "name": "hs_timestamp", "kind": "date", "mapsTo": "dueDate" },
+        { "name": "hs_lastmodifieddate", "kind": "date" }
+      ]
+    },
+    {
+      "name": "tickets",
+      "lastModifiedProp": "hs_lastmodifieddate",
+      "fields": [
+        { "name": "subject", "kind": "string", "mapsTo": "title" },
+        { "name": "content", "kind": "string" },
+        { "name": "hs_pipeline_stage", "kind": "string", "mapsTo": "status" },
+        { "name": "hs_ticket_priority", "kind": "string" },
+        { "name": "hs_lastmodifieddate", "kind": "date" }
+      ]
+    }
+  ],
+
+  "associations": [
+    {
+      "$comment": "Spike finding 9: tasks/deals/tickets arrive with parties:[]; the linked contact hydrates parties in batch. The manifest declares WHICH join fills parties; the engine batch-reads it after each pull.",
+      "from": "tasks",
+      "to": "contacts",
+      "fillsParties": true
+    },
+    { "from": "deals", "to": "contacts", "fillsParties": true },
+    { "from": "tickets", "to": "contacts", "fillsParties": true }
+  ]
+}

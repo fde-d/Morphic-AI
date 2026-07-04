@@ -121,9 +121,13 @@ typed store → classify → view-spec); it fights the *email nouns*. Specifical
 1. Optional: seed deals/tickets in the test account (UI, or temporarily grant
    write scopes and seed via API) to see the deals-by-stage dashboard on live
    data. Not required to act on the findings — nothing above depends on it.
-2. E-M (manifest zod schema) can start now — `PROPERTIES`,
-   `LAST_MODIFIED_PROP`, the taxonomy draft, and the association joins
-   (finding 9) are its first four fields.
+2. ~~E-M (manifest zod schema) can start now~~ **Done 2026-07-04** — the
+   manifest contract lives in `src/manifest/`; `PROPERTIES`, `LAST_MODIFIED_PROP`,
+   and the association joins (finding 9) are all captured in
+   `examples/hubspot.manifest.json`, bound back to the connector code by
+   `hubspotCodeBinding` so the two cannot drift (M310/M311/M312). The HubSpot
+   taxonomy draft (stalled_deal / overdue_task / …) stays deferred to E3 — the
+   manifest's rules-before-LLM slot (finding 3) is in the contract, unpopulated.
 3. E2 spec is effectively written by `ConnectorItem` — promote it out of the
    connector into `src/spine/` and strangle `EmailMeta` onto it, Gmail eval
    gate green throughout. Store contract: upsert by id (finding 8).

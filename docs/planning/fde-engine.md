@@ -109,12 +109,22 @@ Each connector is a package that registers one manifest with the engine core:
   (c) CI check enforcing the proof bar: PRs labeled `connector:*` touch only
   `src/connectors/<vendor>/` + manifest files (turns locked-decision-4 into a
   guardrail).
-- [ ] **E-M (P1, between E1 and E2)** — manifest — Single owned artifact: one
+- [x] **E-M (P1, done 2026-07-04)** — manifest — Single owned artifact: one
   zod schema for the whole vendor manifest + annotated `manifest.example.json`
   (Gmail as config #1) + loader + validation entry (`npm run manifest:check`,
   M###-coded teaching errors, referential integrity incl. JSON↔code seam).
   Manifest tiers 0-3 (read-only = Tier 0 only). E2-E5 fill this contract
   rather than defining slices. (DX review 2026-07-02, both voices.)
+  **Shipped in `src/manifest/`:** `schema.ts` (full tier-0–3 contract),
+  `errors.ts` (M0xx structural / M1xx internal / M2xx taxonomy / M3xx code-seam
+  / M4xx tier-gating), `integrity.ts` (`checkIntegrity` + `checkTiers` +
+  `checkCodeSeam`), `load.ts` (`loadManifest`, `$comment` doc-key stripping),
+  `check-cli.ts`. Two annotated example manifests: `examples/gmail.manifest.json`
+  (Tier 3, all sections) and `examples/hubspot.manifest.json` (Tier 0, matches
+  the spike). The JSON↔code seam binds the HubSpot manifest to the connector's
+  `PROPERTIES`/`LAST_MODIFIED_PROP` via `connectors/hubspot/manifest-binding.ts`
+  (`hubspotCodeBinding`) — drift between `types.ts` and the manifest now fails
+  M310/M311/M312. 23 tests; `npm run manifest:check` green.
 - [ ] **E8 (P1, GATED)** — elicit-skeleton — **Gate (founder, 2026-07-02): does
   not start until the 5 manual FDE interview sessions in product.md's
   Assignment are done** (they produce question-tree v1). Interview skeleton: per-vendor question

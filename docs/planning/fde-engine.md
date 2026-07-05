@@ -92,9 +92,20 @@ Each connector is a package that registers one manifest with the engine core:
   `EmailMeta extends Item<GmailPayload>` keeping flat email fields as views onto
   neutral slots; slot names match manifest `NeutralSlot`/`NEUTRAL_QUERY_AXES`.
   `makeEmailMeta()` is the single flat→Item mapping point.
-- [ ] **E3 (P1)** — enrich — Taxonomy-as-config: labels + prompt template move
+- [x] **E3 (P1, done 2026-07-04)** — enrich — Taxonomy-as-config: labels + prompt template move
   into the vendor manifest; Gmail taxonomy becomes config #1, HubSpot config #2.
   Include-only prefilter and degraded mode stay engine-level (vendor-agnostic).
+  **Shipped in `src/classify/`:** `taxonomy.ts` (`resolveTaxonomy` +
+  `renderSystemPrompt` + `applyRules` rules-before-LLM evaluator),
+  `default-taxonomy.ts` (Gmail taxonomy from manifest + `assertLabelsMatchEnum`
+  drift guard). Split (eng review): engine owns the policy scaffold (recall-bias,
+  thread-level, evidence, output contract); manifest owns labels + domain framing
+  (`promptTemplate` trimmed to framing) + `rules`. Classifier flow is
+  prefilter → rules → LLM; `ClaudeClassifier` defaults to Gmail so call sites are
+  unchanged. `Classification.actionClass` stays the 4-value enum (widening
+  deferred to the HubSpot-taxonomy epic); precision tripwire added to
+  `eval/run.ts` (`--min-precision`). Plan: `e3-taxonomy-config.md`. 42 classify
+  tests; full suite 241 green.
 - [ ] **E4 (P2)** — actions — Declarative action registry with safety tiers;
   re-register Gmail done/archive/snooze; add HubSpot create-task / add-note /
   update-deal-stage.

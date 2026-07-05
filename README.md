@@ -86,8 +86,10 @@ Next up on the engine track: vendor-neutral refactor + HubSpot as connector #2
 
 ```bash
 npm install
-npm test          # unit tests (157 across 27 files)
+npm test          # unit tests (287 across 51 files)
 npm run eval:mock # eval the keyless heuristic baseline against the seed corpus
+npm run eval:hubspot:mock # eval the HubSpot seed corpus separately
+npm run eval:elicit # compile golden interview transcripts into app-specs
 npm run eval      # eval the real Claude classifier (needs ANTHROPIC_API_KEY in .env)
 ```
 

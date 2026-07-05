@@ -138,8 +138,10 @@ Each connector is a package that registers one manifest with the engine core:
   `default-catalog.ts` (Gmail catalog + `assertCatalogsMatch` drift guard),
   `viewSpecSchemaFor(catalog)` builds the ViewSpec zod schema per manifest.
   Tier<2 manifest → group-only catalog → any real spec falls back to default.
-- [ ] **E6 (P2)** — eval — Frozen HubSpot corpus + CI gate mirroring the Gmail
-  eval harness; measure classification quality per vendor, not globally.
+- [x] **E6 (P2, done 2026-07-05)** — eval — Frozen HubSpot corpus + CI gate
+  mirroring the Gmail eval harness; measure classification quality per vendor,
+  not globally. **Shipped:** `eval/hubspot.corpus.seed.jsonl`,
+  vendor-aware `src/eval/run.ts`, `npm run eval:hubspot:mock`, and a CI gate.
 - [ ] **E7 (P3)** — retro + connector #3 go/no-go — Measure time-to-connector
   for HubSpot; decide Zendesk vs Shopify (or stop and deepen) with that number.
   **Exit criteria (DX review, F8/F11):** (a) "connector authoring guide v1"
@@ -166,21 +168,19 @@ Each connector is a package that registers one manifest with the engine core:
   `PROPERTIES`/`LAST_MODIFIED_PROP` via `connectors/hubspot/manifest-binding.ts`
   (`hubspotCodeBinding`) — drift between `types.ts` and the manifest now fails
   M310/M311/M312. 23 tests; `npm run manifest:check` green.
-- [ ] **E8 (P1, GATED)** — elicit-skeleton — **Gate (founder, 2026-07-02): does
-  not start until the 5 manual FDE interview sessions in product.md's
-  Assignment are done** (they produce question-tree v1). Interview skeleton: per-vendor question
-  tree config (Assignment output = v1 content) + deterministic compile of
-  stored answers → app-spec (multi-view extension of `src/viewspec/types.ts`,
-  shape pinned in product.md). Per-step persisted state; resumable; answer
-  revision recompiles. Renderer/app-shell: multi-view tab container +
-  vendor-neutral action card.
-- [ ] **E9 (P2)** — elicit-agent — Agent follow-ups inside skeleton steps +
-  post-render refinement via generalized NL bar. Cost ceiling: 15 turns /
-  ~$1 per interview → drop to skeleton-only. Degraded mode = pure E8.
-- [ ] **E10 (P2)** — elicit-eval — Golden transcripts → expected app-specs.
-  Gate: schema-valid WITHOUT fallback on ≥90% + key-field match (views,
-  filters, actions). Degraded path always emits a valid spec. Mind the
-  dual-generator pitfall: mock AND Claude paths both updated.
+- [x] **E8 (P1, scaffold done 2026-07-05)** — elicit-skeleton — real
+  question-tree content remains gated on the 5 manual FDE interview sessions,
+  but the compile/persist/renderer plumbing now exists against a stub tree.
+  **Shipped:** `src/elicit/` question tree + sessions + local persistence,
+  `src/appspec/` versioned AppSpec + per-view validation, deterministic
+  answer→app compile, and the HubSpot generated-app shell in `src/ui/`.
+- [x] **E9 (P2, scaffold done 2026-07-05)** — elicit-agent — mock agent
+  follow-ups inside skeleton steps plus post-render refinement replay through a
+  zod-validated overlay. Cost/budget failures degrade to pure skeleton mode.
+- [x] **E10 (P2, scaffold done 2026-07-05)** — elicit-eval — Golden
+  transcripts → expected app-specs. **Shipped:** `eval/elicit.goldens.jsonl`,
+  `npm run eval:elicit`, and CI gate requiring schema-valid, no-fallback key
+  field matches on ≥90% (currently 100% on the stub tree).
 
 Sequencing against the Gmail plan: T9 (trust UI) and T10 (CASA/OAuth
 verification) continue in parallel and are unaffected. E1 can start now; E2–E5

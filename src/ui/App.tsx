@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
+import { HUBSPOT_WRITE_ACTIONS } from "../connectors/hubspot/executors.js";
+import { compileInterview } from "../elicit/compile.js";
+import { MockInterviewAgent, safeFollowUp } from "../elicit/agent.js";
+import { HUBSPOT_STUB_TREE } from "../elicit/question-tree.js";
+import { answerStep, createInterviewSession, skipStep } from "../elicit/session.js";
+import { loadAppSpec, loadInterviewSession, loadOverlay, saveAppSpec, saveInterviewSession, saveOverlay } from "../elicit/persistence.js";
+import { mockRefinement } from "../appspec/refine.js";
 import type { ClassifiedEmail } from "../spine/types.js";
 import { isSnoozed } from "../spine/types.js";
 import { buildInbox } from "./state.js";
@@ -11,6 +18,8 @@ import { clearViewSpec, loadViewSpec, saveViewSpec } from "./view-persistence.js
 import { ActionCard } from "./components/ActionCard.js";
 import { CustomView } from "./components/CustomView.js";
 import { EverythingElse } from "./components/EverythingElse.js";
+import { GeneratedAppShell } from "./components/GeneratedAppShell.js";
+import { InterviewPanel } from "./components/InterviewPanel.js";
 import { NLBar } from "./components/NLBar.js";
 import { EmptyState } from "./components/EmptyState.js";
 import { NotifyBell } from "./components/NotifyBell.js";
@@ -23,6 +32,8 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 // for common instructions. The server-side ClaudeGenerator (T6) takes over the
 // long tail; this proves the malleable loop end to end with no round trip.
 const generator = new MockGenerator();
+const interviewAgent = new MockInterviewAgent();
+type ActiveApp = "gmail" | "hubspot";
 
 // App shell — web-first (design reversal 2026-07-01): a wide centered layout
 // where the action queue and the "Everything else" escape hatch sit side by
@@ -37,11 +48,18 @@ export function App() {
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [nlNote, setNlNote] = useState<string | null>(null);
+  const [agentNote, setAgentNote] = useState<string | null>(null);
   // Active generated view; null => the default action queue. Restored from
   // localStorage so a reshaped inbox survives a reload (T6 cache).
   const [viewSpec, setViewSpec] = useState<ViewSpec | null>(() => loadViewSpec());
   // Transient message when a write action fails and we roll back.
   const [actionError, setActionError] = useState<string | null>(null);
+  const [activeApp, setActiveApp] = useState<ActiveApp>("gmail");
+  const [interviewSession, setInterviewSession] = useState(() =>
+    loadInterviewSession("hubspot") ?? createInterviewSession(HUBSPOT_STUB_TREE, { mode: "agent" }),
+  );
+  const [hubspotBuilt, setHubspotBuilt] = useState(() => loadAppSpec("hubspot") !== null);
+  const [hubspotOverlay, setHubspotOverlay] = useState(() => loadOverlay("hubspot"));
 
   const load = useCallback(async () => {
     try {
@@ -81,6 +99,14 @@ export function App() {
     () => (viewSpec ? applyViewSpec(viewSpec, visible) : null),
     [viewSpec, visible],
   );
+  const hubspotApp = useMemo(
+    () => compileInterview(HUBSPOT_STUB_TREE, interviewSession, hubspotOverlay),
+    [interviewSession, hubspotOverlay],
+  );
+
+  useEffect(() => {
+    if (hubspotBuilt) saveAppSpec(hubspotApp.spec);
+  }, [hubspotApp.spec, hubspotBuilt]);
 
   // Write action with optimistic UI: hide the card immediately, then reconcile.
   // done/archive write back to Gmail; snooze is spine-only. On failure we put the
@@ -101,6 +127,48 @@ export function App() {
       if (err instanceof ApiError && err.status === 401) setStatus("reconnect");
       else setActionError(`Couldn't ${verb(kind)} that email — try again.`);
     }
+  }
+
+  async function answerInterview(stepId: string, value: string | string[]) {
+    const step = HUBSPOT_STUB_TREE.steps.find((s) => s.id === stepId);
+    const next = answerStep(interviewSession, stepId, value);
+    setInterviewSession(next);
+    saveInterviewSession(next);
+    if (!step) return;
+    const raw = Array.isArray(value) ? value.join(", ") : value;
+    const followUp = await safeFollowUp(interviewAgent, step, raw, next);
+    setAgentNote(followUp?.prompt ?? null);
+  }
+
+  function skipInterview(stepId: string) {
+    const next = skipStep(interviewSession, stepId);
+    setInterviewSession(next);
+    saveInterviewSession(next);
+    setAgentNote(null);
+  }
+
+  function buildHubSpotApp() {
+    setHubspotBuilt(true);
+    saveAppSpec(hubspotApp.spec);
+    setNlNote("HubSpot app built from the interview.");
+  }
+
+  function refineHubSpotApp(text: string, activeViewId: string) {
+    const op = mockRefinement(text, hubspotApp.spec, activeViewId);
+    if (!op) {
+      setNlNote("Couldn't map that refinement yet.");
+      return;
+    }
+    const next = [...hubspotOverlay, op];
+    setHubspotOverlay(next);
+    saveOverlay("hubspot", next);
+    setNlNote(null);
+  }
+
+  function reviseHubSpotApp() {
+    setHubspotBuilt(false);
+    setNlNote(null);
+    setAgentNote(null);
   }
 
   // Open the thread in Gmail (no write scope needed).
@@ -151,12 +219,32 @@ export function App() {
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 lg:px-8">
-          <h1 className="text-xl font-bold tracking-tight">Triage</h1>
-          <div className="flex min-w-0 flex-1 justify-center px-2 max-md:hidden">
-            <div className="w-full max-w-xl">
-              <NLBar onInstruction={onInstruction} />
+          <div className="flex shrink-0 items-center gap-3">
+            <h1 className="text-xl font-bold tracking-tight">Morphic</h1>
+            <div className="flex rounded-md border bg-card p-1" aria-label="App switcher">
+              <Button
+                variant={activeApp === "gmail" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setActiveApp("gmail")}
+              >
+                Gmail
+              </Button>
+              <Button
+                variant={activeApp === "hubspot" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setActiveApp("hubspot")}
+              >
+                HubSpot
+              </Button>
             </div>
           </div>
+          {activeApp === "gmail" && (
+            <div className="flex min-w-0 flex-1 justify-center px-2 max-md:hidden">
+              <div className="w-full max-w-xl">
+                <NLBar onInstruction={onInstruction} />
+              </div>
+            </div>
+          )}
           <div className="flex shrink-0 items-center gap-2">
             <NotifyBell />
             <Button
@@ -174,9 +262,11 @@ export function App() {
 
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 lg:px-8">
         {/* On small screens the reshape bar drops below the header. */}
-        <div className="mb-3 md:hidden">
-          <NLBar onInstruction={onInstruction} />
-        </div>
+        {activeApp === "gmail" && (
+          <div className="mb-3 md:hidden">
+            <NLBar onInstruction={onInstruction} />
+          </div>
+        )}
 
         {nlNote && (
           <Alert role="status" className="mb-3 flex items-center justify-between">
@@ -210,7 +300,29 @@ export function App() {
           </Alert>
         )}
 
-        {view && status === "ready" ? (
+        {activeApp === "hubspot" ? (
+          hubspotBuilt ? (
+            <GeneratedAppShell
+              spec={hubspotApp.spec}
+              emails={visible}
+              actionDefs={HUBSPOT_WRITE_ACTIONS}
+              failedViews={hubspotApp.failedViews}
+              overlayDrops={hubspotApp.overlayDrops}
+              onRefine={refineHubSpotApp}
+              onRevise={reviseHubSpotApp}
+            />
+          ) : (
+            <InterviewPanel
+              tree={HUBSPOT_STUB_TREE}
+              session={interviewSession}
+              preview={hubspotApp.spec}
+              agentNote={agentNote}
+              onAnswer={(stepId, value) => void answerInterview(stepId, value)}
+              onSkip={skipInterview}
+              onBuild={buildHubSpotApp}
+            />
+          )
+        ) : view && status === "ready" ? (
           <main>
             <CustomView
               view={view}

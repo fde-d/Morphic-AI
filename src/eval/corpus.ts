@@ -11,6 +11,7 @@ import type { RawMessage } from "../ingest/types.js";
 // ============================================================================
 
 const LabeledRow = z.object({
+  vendorId: z.string().min(1).default("gmail"),
   id: z.string(),
   from: z.object({ name: z.string(), email: z.string() }),
   subject: z.string(),
@@ -25,6 +26,7 @@ const LabeledRow = z.object({
 export type LabeledRow = z.infer<typeof LabeledRow>;
 
 export interface CorpusEntry {
+  vendorId: string;
   message: RawMessage;
   label: ActionClass;
 }
@@ -54,6 +56,6 @@ export async function loadCorpus(path: string): Promise<CorpusEntry[]> {
       body: row.body,
       threadContext: row.threadContext,
     };
-    return { message, label: row.label };
+    return { vendorId: row.vendorId, message, label: row.label };
   });
 }

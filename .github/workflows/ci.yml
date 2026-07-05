@@ -26,3 +26,7 @@ jobs:
       - run: npm run build
       - name: Recall gate (heuristic baseline vs frozen corpus)
         run: npm run eval:mock
+      - name: HubSpot recall gate (heuristic baseline vs frozen corpus)
+        run: npm run eval:hubspot:mock
+      - name: Elicit golden app-spec gate
+        run: npm run eval:elicit

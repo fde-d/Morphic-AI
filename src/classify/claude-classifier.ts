@@ -2,80 +2,91 @@ import Anthropic from "@anthropic-ai/sdk";
 import { Classification } from "../spine/types.js";
 import type { RawMessage } from "../ingest/types.js";
 import type { Classifier } from "./types.js";
-import { prefilter } from "./prefilter.js";
+import { prefilter, autoIncludeVerdict } from "./prefilter.js";
+import {
+  resolveTaxonomy,
+  renderSystemPrompt,
+  classNames,
+  applyRules,
+  type ResolvedTaxonomy,
+} from "./taxonomy.js";
+import { DEFAULT_TAXONOMY } from "./default-taxonomy.js";
+import type { VendorManifest } from "../manifest/schema.js";
 
 // Cheap, high-volume model for classification (design decision 5 / cost control).
 const DEFAULT_MODEL = "claude-haiku-4-5-20251001";
 
-const SYSTEM = `You triage a single email for ONE user's inbox. Decide whether the
-USER must personally act, and why. Recall matters more than precision: when unsure
-whether the user owes a reply or action, lean toward needs_reply/needs_action with
-lower confidence rather than fyi/ignore — a missed action email is the worst outcome.
-
-Classes:
-- needs_reply: someone is waiting on the user's written response.
-- needs_action: the user must DO something (submit a form, meet a deadline, RSVP, complete a task) — not necessarily a reply.
-- fyi: relevant but no action required.
-- ignore: newsletters, promotions, automated noise.
-
-Judge at the THREAD level: if the user already replied and nothing new is asked, it is likely fyi/ignore.
-Always quote a short piece of the email as evidence for your call.`;
-
-// Tool schema = the structured output contract. Forcing this tool guarantees a
-// parseable object instead of free text.
-const TOOL = {
-  name: "record_triage",
-  description: "Record the triage verdict for this email.",
-  input_schema: {
-    type: "object" as const,
-    properties: {
-      actionClass: { type: "string", enum: ["needs_reply", "needs_action", "fyi", "ignore"] },
-      actionType: { type: ["string", "null"], enum: ["reply", "deadline", "form", "rsvp", "other", null] },
-      confidence: { type: "number", minimum: 0, maximum: 1, description: "0..1 certainty in the actionClass" },
-      evidence: { type: "string", description: "Short quote from the email justifying the call. Max ~200 chars." },
-      dueDate: { type: ["string", "null"], description: "ISO date (YYYY-MM-DD) if a deadline is implied, else null" },
-      senderImportance: { type: "string", enum: ["high", "normal", "low"] },
+// E3: the SYSTEM prompt + tool label enum are resolved from the vendor manifest's
+// taxonomy (labels/framing), composed with the engine policy scaffold. The tool
+// schema is built per-taxonomy so the class enum comes from the manifest, not a
+// hardcoded list. actionType/importance stay engine-level enrichment facets.
+function buildTool(tax: ResolvedTaxonomy) {
+  return {
+    name: "record_triage",
+    description: "Record the triage verdict for this item.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        actionClass: { type: "string", enum: classNames(tax) },
+        actionType: { type: ["string", "null"], enum: ["reply", "deadline", "form", "rsvp", "other", null] },
+        confidence: { type: "number", minimum: 0, maximum: 1, description: "0..1 certainty in the actionClass" },
+        evidence: { type: "string", description: "Short quote from the item justifying the call. Max ~200 chars." },
+        dueDate: { type: ["string", "null"], description: "ISO date (YYYY-MM-DD) if a deadline is implied, else null" },
+        senderImportance: { type: "string", enum: ["high", "normal", "low"] },
+      },
+      required: ["actionClass", "actionType", "confidence", "evidence", "dueDate", "senderImportance"],
     },
-    required: ["actionClass", "actionType", "confidence", "evidence", "dueDate", "senderImportance"],
-  },
-};
+  };
+}
 
 export interface ClaudeClassifierOptions {
   apiKey?: string;
   model?: string;
   client?: Anthropic;
+  // The taxonomy to classify against. Defaults to Gmail (DEFAULT_TAXONOMY) so
+  // zero-arg construction (eval/run.ts, pipeline/deps.ts) is unchanged; pass a
+  // manifest to classify a different connector.
+  taxonomy?: ResolvedTaxonomy;
+  manifest?: VendorManifest;
 }
 
 export class ClaudeClassifier implements Classifier {
   private readonly client: Anthropic;
   private readonly model: string;
+  private readonly taxonomy: ResolvedTaxonomy;
+  private readonly system: string;
+  private readonly tool: ReturnType<typeof buildTool>;
 
   constructor(opts: ClaudeClassifierOptions = {}) {
     this.model = opts.model ?? DEFAULT_MODEL;
     this.client =
       opts.client ??
       new Anthropic({ apiKey: opts.apiKey ?? process.env.ANTHROPIC_API_KEY });
+    this.taxonomy =
+      opts.taxonomy ??
+      (opts.manifest ? resolveTaxonomy(opts.manifest) : DEFAULT_TAXONOMY);
+    // Composed once per classifier — the prompt is taxonomy-derived, not per-message.
+    this.system = renderSystemPrompt(this.taxonomy);
+    this.tool = buildTool(this.taxonomy);
   }
 
   async classify(msg: RawMessage): Promise<Classification> {
     // Cost control: obvious action emails skip the LLM entirely. The pre-filter
     // never excludes, so this only short-circuits confident YES cases.
     if (prefilter(msg) === "auto_include") {
-      return Classification.parse({
-        actionClass: "needs_action",
-        actionType: "other",
-        confidence: 0.9,
-        evidence: msg.meta.subject.slice(0, 200),
-        dueDate: null,
-        senderImportance: "high",
-      });
+      return autoIncludeVerdict(msg);
     }
+
+    // Rules-before-LLM (E3): a deterministic label from the item's fields with no
+    // model call. Gmail ships zero rules → always null → unchanged LLM path.
+    const ruled = applyRules(this.taxonomy.rules, msg.meta);
+    if (ruled) return ruled;
 
     const res = await this.client.messages.create({
       model: this.model,
       max_tokens: 512,
-      system: SYSTEM,
-      tools: [TOOL],
+      system: this.system,
+      tools: [this.tool],
       tool_choice: { type: "tool", name: "record_triage" },
       messages: [{ role: "user", content: renderPrompt(msg) }],
     });

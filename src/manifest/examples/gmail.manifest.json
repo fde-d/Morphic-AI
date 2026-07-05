@@ -36,15 +36,15 @@
   "associations": [],
 
   "taxonomy": {
-    "$comment": "Tier 1. Gmail's taxonomy is the spine ActionClass set and is PURE-LLM: `rules` is empty on purpose — the rules-before-LLM slot (spike finding 3) exists in the contract but Gmail has no vendor status to compute from, unlike HubSpot's stalled_deal/overdue_task.",
+    "$comment": "Tier 1. Gmail's taxonomy is the spine ActionClass set and is PURE-LLM: `rules` is empty on purpose — the rules-before-LLM slot (spike finding 3) exists in the contract but Gmail has no vendor status to compute from, unlike HubSpot's stalled_deal/overdue_task. E3 split: the engine owns the policy scaffold (recall-bias, thread-level, evidence, output contract) + injects these label descriptions as the Classes block; `promptTemplate` is only the vendor domain-framing block (no label list, no {{field}} placeholders — the engine's per-message user content owns fields). The label descriptions carry the classifier's class definitions, so keep them informative.",
     "labels": [
-      { "name": "needs_reply", "description": "The user owes a written reply." },
-      { "name": "needs_action", "description": "The user owes a non-reply action (deadline, form, RSVP)." },
-      { "name": "fyi", "description": "Informational; no action owed." },
-      { "name": "ignore", "description": "Noise; safe to drop from the queue." }
+      { "name": "needs_reply", "description": "someone is waiting on the user's written response." },
+      { "name": "needs_action", "description": "the user must DO something (submit a form, meet a deadline, RSVP, complete a task) — not necessarily a reply." },
+      { "name": "fyi", "description": "relevant but no action required." },
+      { "name": "ignore", "description": "newsletters, promotions, automated noise." }
     ],
     "rules": [],
-    "promptTemplate": "Classify this email into needs_reply, needs_action, fyi, or ignore. Sender: {{from}}. Subject: {{subject}}. Body: {{body}}. Return the class, a 0..1 confidence, and one short evidence quote."
+    "promptTemplate": "You triage a single email for ONE user's inbox. Decide whether the USER must personally act, and why."
   },
 
   "fieldCatalog": {

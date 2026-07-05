@@ -110,7 +110,10 @@ product is built around: change the classifier, run `npm run eval`, read the num
 | `src/classify/` | Include-only prefilter + Claude classifier (+ deterministic mock) |
 | `src/eval/` | Corpus loader, recall/precision metrics, `npm run eval` CLI |
 | `src/viewspec/` | NL instruction → JSON view-spec (Claude + keyless mock) |
+| `src/appspec/` | Versioned generated-app spec + validation and overlay replay |
+| `src/elicit/` | FDE interview sessions, compile path, persistence, and goldens |
 | `src/actions/` | Write actions — archive/done/snooze with Gmail write-back |
+| `src/connectors/` | Vendor connectors and read/write adapters |
 | `src/notify/` | Push + daily digest for action emails (Web Push behind a `Notifier` port) |
 | `src/ui/` | Web-first React UI (shadcn/ui + Tailwind) — action queue, "Everything else", NL view bar |
 | `src/components/ui/` | shadcn/ui primitives — compose these, don't hand-roll new components |
@@ -142,9 +145,10 @@ notifications through a mock instead of pushing.
 
 ## Next
 
-- Engine: E1 spike (HubSpot + build-vs-adopt verdict on MCP/unified-API
-  connectors) and the five manual FDE interview sessions that gate E8
-  ([docs/planning/product.md](docs/planning/product.md), "The Assignment").
+- Engine: replace the stub HubSpot interview tree with content from the five
+  manual FDE interview sessions, then run the E7 connector retro to decide the
+  next connector ([docs/planning/product.md](docs/planning/product.md), "The
+  Assignment").
 - Gmail track: T10 Google OAuth verification + CASA (write scope) — gates
   public launch; grow the eval corpus from the 10-email seed to 200+
   hand-labeled emails.

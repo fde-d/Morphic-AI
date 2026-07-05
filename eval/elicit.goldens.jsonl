@@ -1,0 +1,2 @@
+{"id":"hubspot-pipeline-deadlines","answers":{"workflow":"pipeline","hero":"deadlines","actions":["add-note","update-deal-stage"]},"expected":{"title":"HubSpot pipeline console","defaultViewId":"deadlines","views":["deadlines","followups"],"actions":["add-note","update-deal-stage"]}}
+{"id":"hubspot-support-review","answers":{"workflow":"support","hero":"confidence","actions":["create-task"]},"expected":{"title":"HubSpot support console","defaultViewId":"review","views":["review","followups"],"actions":["create-task"]}}

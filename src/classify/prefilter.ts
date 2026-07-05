@@ -1,4 +1,5 @@
 import type { RawMessage } from "../ingest/types.js";
+import { Classification } from "../spine/types.js";
 
 // ============================================================================
 // Pre-filter — cost control that is SAFE for recall.
@@ -38,4 +39,19 @@ export function prefilter(msg: RawMessage): PrefilterResult {
 
   // Everything else goes to the LLM. We never drop a message here.
   return "needs_llm";
+}
+
+// The verdict for a prefilter "auto_include": a confident action item that skips
+// the LLM. Shared by every Classifier (Claude + Mock) so the auto-include policy
+// lives in exactly one place — before E3 this object was duplicated verbatim in
+// both classifiers and could silently drift (eng review finding 3).
+export function autoIncludeVerdict(msg: RawMessage): Classification {
+  return Classification.parse({
+    actionClass: "needs_action",
+    actionType: "other",
+    confidence: 0.9,
+    evidence: msg.meta.subject.slice(0, 200),
+    dueDate: null,
+    senderImportance: "high",
+  });
 }

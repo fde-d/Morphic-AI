@@ -1,7 +1,7 @@
 import { Classification } from "../spine/types.js";
 import type { RawMessage } from "../ingest/types.js";
 import type { Classifier } from "./types.js";
-import { prefilter } from "./prefilter.js";
+import { prefilter, autoIncludeVerdict } from "./prefilter.js";
 
 // Deterministic, keyless classifier. Two jobs:
 //   1. Let the eval harness + tests run end-to-end with no ANTHROPIC_API_KEY.
@@ -11,14 +11,7 @@ export class MockClassifier implements Classifier {
   // eslint-disable-next-line @typescript-eslint/require-await
   async classify(msg: RawMessage): Promise<Classification> {
     if (prefilter(msg) === "auto_include") {
-      return Classification.parse({
-        actionClass: "needs_action",
-        actionType: "other",
-        confidence: 0.9,
-        evidence: msg.meta.subject.slice(0, 200),
-        dueDate: null,
-        senderImportance: "high",
-      });
+      return autoIncludeVerdict(msg);
     }
 
     const text = `${msg.meta.subject}\n${msg.body}`.toLowerCase();

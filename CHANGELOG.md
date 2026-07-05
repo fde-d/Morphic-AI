@@ -3,6 +3,39 @@
 All notable changes to gmail-triage are documented here.
 Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
 
+## [0.1.5.0] - 2026-07-04
+
+### Added
+
+- E3 enrich: taxonomy-as-config. The classifier's labels + prompt are resolved
+  from the vendor manifest's `TaxonomyDef` instead of hardcoded TypeScript.
+  `src/classify/taxonomy.ts` — `resolveTaxonomy(manifest)`,
+  `renderSystemPrompt(tax)` (the single canonical prompt builder), and
+  `applyRules(rules, item)`, the rules-before-LLM evaluator (6 ops with pinned
+  semantics: `equals`/`notEquals`/`before`/`after`/`isEmpty`/`isNotEmpty`,
+  missing field → no-match). `src/classify/default-taxonomy.ts` resolves Gmail's
+  taxonomy from the validated manifest with a startup drift guard
+  (`assertLabelsMatchEnum`) that fails loudly if the manifest labels drift from
+  the spine `ActionClass` enum.
+- Eval precision tripwire: `src/eval/run.ts` gains `--min-precision` (and
+  `--precision-hard`). Recall stays the sole default release blocker; a precision
+  drop from new labels/descriptions or rule auto-includes now surfaces as a WARN.
+
+### Changed
+
+- E3 split (eng review): the engine owns the classification policy scaffold
+  (recall-bias, thread-level judgment, evidence quoting, output contract) and
+  injects the manifest's label descriptions as the Classes block; the manifest's
+  `promptTemplate` is now the vendor domain-framing block only. `ClaudeClassifier`
+  consumes the resolved taxonomy and runs `prefilter → rules → LLM`; it defaults
+  to Gmail so `eval/run.ts` and `pipeline/deps.ts` call sites are unchanged.
+  Gmail ships zero rules, so its classify path is behavior-preserving.
+- The duplicated prefilter `auto_include` verdict is extracted to one shared
+  `autoIncludeVerdict()` in `src/classify/prefilter.ts`, called by both the
+  Claude and Mock classifiers (was copy-pasted in each).
+- Gmail manifest `taxonomy`: `promptTemplate` trimmed to the framing sentence;
+  label descriptions carry the class definitions the engine renders.
+
 ## [0.1.4.0] - 2026-07-04
 
 ### Added

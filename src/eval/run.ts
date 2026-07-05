@@ -21,6 +21,12 @@ interface Args {
   mock: boolean;
   corpus: string;
   gate: number;
+  // Precision tripwire (E3 / codex #8). Recall alone can hide a precision
+  // collapse from new manifest labels/descriptions or rule auto-includes. When
+  // > 0, precision below this prints a WARN; it fails the run only with
+  // --precision-hard, so recall stays the sole default release blocker.
+  minPrecision: number;
+  precisionHard: boolean;
 }
 
 function parseArgs(argv: string[], here: string): Args {
@@ -32,6 +38,8 @@ function parseArgs(argv: string[], here: string): Args {
     mock: argv.includes("--mock"),
     corpus: resolve(get("--corpus") ?? resolve(here, "../../eval/corpus.seed.jsonl")),
     gate: Number(get("--gate") ?? "0.95"),
+    minPrecision: Number(get("--min-precision") ?? "0"),
+    precisionHard: argv.includes("--precision-hard"),
   };
 }
 
@@ -85,9 +93,22 @@ async function main(): Promise<void> {
     }
   }
 
-  const passed = m.recall >= args.gate;
-  console.log(`\n${passed ? "PASS" : "FAIL"}: recall ${pct(m.recall)} ${passed ? ">=" : "<"} ${pct(args.gate)}`);
-  process.exit(passed ? 0 : 1);
+  const recallPassed = m.recall >= args.gate;
+  console.log(`\n${recallPassed ? "PASS" : "FAIL"}: recall ${pct(m.recall)} ${recallPassed ? ">=" : "<"} ${pct(args.gate)}`);
+
+  // Precision tripwire (E3): reports always; only blocks under --precision-hard.
+  let precisionFailed = false;
+  if (args.minPrecision > 0) {
+    const ok = m.precision >= args.minPrecision;
+    const tag = ok ? "PASS" : args.precisionHard ? "FAIL" : "WARN";
+    console.log(
+      `${tag}: precision ${pct(m.precision)} ${ok ? ">=" : "<"} ${pct(args.minPrecision)}` +
+        `${!ok && !args.precisionHard ? " (tripwire — recall is the release gate)" : ""}`,
+    );
+    if (!ok && args.precisionHard) precisionFailed = true;
+  }
+
+  process.exit(recallPassed && !precisionFailed ? 0 : 1);
 }
 
 main().catch((err: unknown) => {

@@ -64,7 +64,9 @@ export class HubSpotWriteClient implements HubSpotWriter {
   }
 
   async updateDealStage(input: UpdateDealStageInput): Promise<{ id: string }> {
-    const body = await this.request("PATCH", `/crm/v3/objects/deals/${input.dealId}`, {
+    // Encode the id: it reaches this path from an action param, so a value like
+    // "123/associations/x" would otherwise path-traverse to a different endpoint.
+    const body = await this.request("PATCH", `/crm/v3/objects/deals/${encodeURIComponent(input.dealId)}`, {
       properties: { dealstage: input.stage },
     });
     return { id: idOf(body) };

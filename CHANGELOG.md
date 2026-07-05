@@ -3,6 +3,40 @@
 All notable changes to gmail-triage are documented here.
 Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
 
+## [0.1.6.0] - 2026-07-05
+
+### Added
+
+- E4 actions: a vendor-neutral action registry. `src/actions/registry.ts` —
+  `ActionRegistry` is the single choke point that turns a requested action name
+  + params into a vendor write: resolve the manifest `ActionDef` by name, enforce
+  `safety === "safe-write"` (no destructive writes in v1), resolve the executor
+  by `executorRef`, validate params against `ActionDef.params`, then run.
+  `ActionError` codes: `unknown_action` / `unsafe` / `no_executor` / `bad_params`
+  / `not_found`. The registry owns policy; executors own the vendor write and any
+  spine effect.
+- HubSpot write path (real client, fake-tested): `write-port.ts`
+  (`HubSpotWriter` + `MockHubSpotWriter`), `write-client.ts` (`HubSpotWriteClient`
+  — POST tasks/notes, PATCH deal stage; auth/rate error mapping mirrors the read
+  client; the deal id is `encodeURIComponent`-guarded before it reaches the URL
+  path), and `executors.ts` (`registerHubSpotActions` + `HUBSPOT_WRITE_ACTIONS`:
+  create-task / add-note / update-deal-stage). `hubspotCodeBinding` now lists the
+  write `executorRef`s so the JSON↔code seam (M300) resolves once the manifest
+  bumps to Tier 3.
+- `src/manifest/gmail.ts` — the canonical validated `GMAIL_MANIFEST`, run through
+  the same trust boundary `npm run manifest:check` uses.
+- README "How it works" section + a mermaid diagram of the shared engine pipeline
+  and the FDE interview loop.
+
+### Changed
+
+- Gmail's write actions (done / archive / snooze) are re-registered through the
+  new engine registry as executors keyed by the manifest `executorRef`s, keeping
+  the reconcile order (Gmail write first, spine drop only on success). `apply.ts`
+  is now a thin Gmail adapter over the registry — its public contract
+  (`ActionRequest` / `ActionResult` / `ActionError`) is unchanged, so `server.ts`
+  and the UI client are untouched.
+
 ## [0.1.5.0] - 2026-07-04
 
 ### Added

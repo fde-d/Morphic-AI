@@ -1,16 +1,22 @@
 import { z } from "zod";
 import type { SpineStore } from "../spine/store.js";
+import { GMAIL_MANIFEST } from "../manifest/gmail.js";
 import type { GmailWriter } from "./writer.js";
-import { ActionKind, LABEL_DELTA, defaultSnoozeUntil } from "./types.js";
+import { ActionKind } from "./types.js";
+import { ActionRegistry } from "./registry.js";
+import { registerGmailActions } from "./gmail-executors.js";
 
 // ============================================================================
-// applyAction — the one place a write action mutates state. Orchestrates the
-// Gmail write and the spine change in an order that stays consistent under
-// failure: for done/archive the Gmail write happens FIRST, and the spine is
-// only dropped once it succeeds. So a failed write (bad scope, auth, rate)
-// leaves the email in the spine and throws, letting the client roll back its
-// optimistic removal. Snooze is spine-only and never calls Gmail.
+// applyAction — the Gmail HTTP adapter over the engine action registry (E4).
+// Its public contract (ActionRequest in, ActionResult out, ActionError on
+// failure) is unchanged so server.ts and the client keep working; internally it
+// now runs the same manifest-driven registry a second connector would. The
+// Gmail verb IS the manifest action name (done/archive/snooze), so the request
+// kind maps straight through; snoozeUntil becomes the manifest `until` param.
 // ============================================================================
+
+// Re-exported so existing importers (server.ts, tests) keep resolving it here.
+export { ActionError } from "./registry.js";
 
 export interface ActionDeps {
   store: SpineStore;
@@ -32,33 +38,16 @@ export interface ActionResult {
   snoozedUntil?: string;
 }
 
-export class ActionError extends Error {
-  constructor(
-    readonly code: "not_found",
-    message: string,
-  ) {
-    super(message);
-    this.name = "ActionError";
-  }
-}
-
 export async function applyAction(
   deps: ActionDeps,
   req: ActionRequest,
   now: Date = new Date(),
 ): Promise<ActionResult> {
-  const email = deps.store.get(req.id);
-  if (!email) throw new ActionError("not_found", `No email ${req.id} in the spine.`);
+  const registry = registerGmailActions(new ActionRegistry(GMAIL_MANIFEST), deps);
+  const params = req.kind === "snooze" && req.snoozeUntil ? { until: req.snoozeUntil } : {};
+  const out = await registry.run(req.kind, { itemId: req.id, params, now });
 
-  if (req.kind === "snooze") {
-    const until = req.snoozeUntil ?? defaultSnoozeUntil(now);
-    deps.store.setSnooze(req.id, until);
-    return { kind: "snooze", id: req.id, snoozedUntil: until };
-  }
-
-  // done / archive: Gmail first, then spine. Order is the reconcile guarantee.
-  const delta = LABEL_DELTA[req.kind];
-  await deps.writer.modifyThread(email.threadId, delta.add, delta.remove);
-  deps.store.remove(req.id);
-  return { kind: req.kind, id: req.id };
+  const result: ActionResult = { kind: req.kind, id: req.id };
+  if (typeof out.snoozedUntil === "string") result.snoozedUntil = out.snoozedUntil;
+  return result;
 }

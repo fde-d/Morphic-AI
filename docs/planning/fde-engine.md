@@ -106,9 +106,31 @@ Each connector is a package that registers one manifest with the engine core:
   deferred to the HubSpot-taxonomy epic); precision tripwire added to
   `eval/run.ts` (`--min-precision`). Plan: `e3-taxonomy-config.md`. 42 classify
   tests; full suite 241 green.
-- [ ] **E4 (P2)** — actions — Declarative action registry with safety tiers;
+- [x] **E4 (P2, done 2026-07-05)** — actions — Declarative action registry with safety tiers;
   re-register Gmail done/archive/snooze; add HubSpot create-task / add-note /
   update-deal-stage.
+  **Shipped in `src/actions/`:** `registry.ts` (`ActionRegistry` — the engine
+  choke point: resolve action by name → enforce `safety === "safe-write"` →
+  resolve executor by `executorRef` → validate params against `ActionDef.params`
+  → run; `ActionError` codes `unknown_action`/`unsafe`/`no_executor`/`bad_params`/
+  `not_found`). The registry owns policy; executors own the vendor write + spine
+  effect. `gmail-executors.ts` re-registers done/archive/snooze as executors
+  (`gmail.done`/`gmail.archive`/`gmail.snooze`) preserving the reconcile order
+  (Gmail write first, spine drop second). `apply.ts` is now a thin Gmail adapter
+  over the registry — public contract (`ActionRequest`/`ActionResult`/
+  `ActionError`) unchanged, so `server.ts` and the client are untouched; the
+  shipping Gmail path runs the same manifest-driven registry a second connector
+  would. `src/manifest/gmail.ts` is the canonical validated `GMAIL_MANIFEST`.
+  **HubSpot (real client, fake-tested):** `connectors/hubspot/write-port.ts`
+  (`HubSpotWriter` + `MockHubSpotWriter`), `write-client.ts` (`HubSpotWriteClient`
+  — POST tasks/notes, PATCH deal stage; auth/rate error mapping mirrors the read
+  client), `executors.ts` (`registerHubSpotActions` + `HUBSPOT_WRITE_ACTIONS`
+  action defs). The bundled hubspot manifest stays Tier 0 (bumping to Tier 3 is
+  gated on HubSpot taxonomy + fieldCatalog, E3/E5 — M400/M401), but the executors
+  exist in code and `hubspotCodeBinding` now lists their `executorRef`s so the
+  JSON↔code seam (M300) resolves the moment the manifest bumps. 21 new tests
+  (registry 9, HubSpot executors 6, write-client 6); full suite 262 green;
+  `npm run manifest:check` green.
 - [x] **E5 (P2, done 2026-07-04)** — planner — View-spec field catalog resolved from the
   manifest instead of the hardcoded enums in `src/viewspec/types.ts`; invalid
   spec still falls back to the vendor's default view.

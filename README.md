@@ -23,6 +23,42 @@ Planning and design: [docs/planning/](docs/planning/) — start with
 positioning, the locked plan). Release history: [CHANGELOG.md](CHANGELOG.md).
 Deferred work: [TODOS.md](TODOS.md).
 
+## How it works
+
+Connect a vendor account → the engine interviews you like a human FDE → it
+assembles a custom app over that vendor's data and actions. One **vendor
+manifest** declares the contract (objects, taxonomy, safe actions, auth,
+question tree) and feeds every layer, so a new connector is a manifest plus
+connector code — the shared engine core is untouched.
+
+```mermaid
+flowchart LR
+    You([You]) -->|connect account| Connect
+    You -->|answer interview| Interview
+
+    subgraph Engine[Shared engine pipeline]
+        direction LR
+        Connect[Connect<br/>ingest vendor data]
+        --> Enrich[Enrich<br/>classify + confidence]
+        --> Spine[Spine<br/>typed items, no bodies]
+        --> Planner[Planner<br/>view-spec]
+        --> Renderer[Renderer<br/>list · board · table]
+    end
+
+    subgraph FDE[The FDE loop]
+        direction LR
+        Interview[FDE Interview<br/>skeleton + agent Qs]
+        -->|compile · pure fn| AppSpec[AppSpec<br/>views · actions]
+    end
+
+    AppSpec -->|drives the planner| Planner
+    Renderer -->|render| App([Your Custom App<br/>judgment views + safe actions])
+    App -.->|refine · revise answers → recompile| Interview
+```
+
+The **vendor manifest** feeds Connect, Enrich, Planner, and the Interview —
+one declarative contract per connector.
+
 ## Instance #1: Gmail action triage
 
 AI action triage for Gmail. Surfaces only the emails you owe a reply or action

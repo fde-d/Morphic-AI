@@ -1,6 +1,6 @@
 {
   "name": "gmail-triage",
-  "version": "0.1.6.0",
+  "version": "0.2.0.0",
   "description": "AI action triage for Gmail — surfaces only the emails you owe a reply or action on.",
   "type": "module",
   "license": "MIT",

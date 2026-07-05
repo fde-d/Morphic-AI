@@ -3,6 +3,27 @@
 All notable changes to gmail-triage are documented here.
 Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
 
+## [0.2.0.0] - 2026-07-05
+
+### Added
+
+- HubSpot can now be evaluated separately from Gmail: the eval runner gates
+  recall per vendor, `eval/hubspot.corpus.seed.jsonl` seeds the HubSpot corpus,
+  and CI runs the HubSpot recall gate alongside the Gmail gate.
+- HubSpot app generation has a working scaffold: the interview session,
+  persisted answers, app-spec compile path, generated shell, and refinement
+  overlay are wired against a stub question tree so real interview content can
+  drop in without rebuilding the plumbing.
+- Elicit goldens now compile stored interview transcripts into expected
+  app-specs, with CI enforcing schema-valid output and key-field matches.
+
+### Changed
+
+- HubSpot deal-stage actions now use declared enum values, and generated action
+  panels render readable enum chips like "Closed won" instead of raw CRM IDs.
+- The app shell now exposes Gmail and HubSpot surfaces side by side, keeping the
+  Gmail queue intact while the HubSpot generated-app flow is built out.
+
 ## [0.1.6.0] - 2026-07-05
 
 ### Added

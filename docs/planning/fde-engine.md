@@ -1,6 +1,12 @@
 # FDE Engine (v1 plan)
 
 Created 2026-07-02. Status: ACTIVE.
+**Update (2026-07-06, founder):** engine refactor is DONE — E1, E-M, E2, E3,
+E4, E5 all shipped (v0.1.2.0–v0.1.6.0), Gmail recall gate green throughout.
+The next-version plan (v0.2 arc, below under "Next version — v0.2") was
+written directly by the founder + agent without a gstack review cycle; the
+2026-07-02 gstack review reports and decision audit in product.md remain the
+record for everything locked before this date.
 Decision (founder, 2026-07-02 morning): the FDE engine is the most critical
 piece of the application. **Gmail stays connector #1** (no pivot, nothing built
 is thrown away); the [vendor API list](fde-vendor-api-list.md) becomes the
@@ -138,8 +144,26 @@ Each connector is a package that registers one manifest with the engine core:
   `default-catalog.ts` (Gmail catalog + `assertCatalogsMatch` drift guard),
   `viewSpecSchemaFor(catalog)` builds the ViewSpec zod schema per manifest.
   Tier<2 manifest → group-only catalog → any real spec falls back to default.
-- [ ] **E6 (P2)** — eval — Frozen HubSpot corpus + CI gate mirroring the Gmail
-  eval harness; measure classification quality per vendor, not globally.
+- [ ] **E5.5 (P1, NEW 2026-07-06)** — hubspot-tier-up — HubSpot manifest
+  Tier 0 → Tier 2. (a) HubSpot `fieldCatalog` (deal/task/ticket/contact/company
+  fields from the spike's `PROPERTIES`, through E5's
+  `fieldCatalogFromManifest`); (b) HubSpot taxonomy as manifest config:
+  stalled_deal / overdue_task / unanswered_ticket / fyi — per spike finding 3
+  these are largely computable from vendor status + dates, so lead with E3's
+  rules-before-LLM slot and keep the LLM for the ambiguous remainder;
+  (c) manifest bump activates the E4 write executors already in code
+  (`hubspotCodeBinding` resolves M300; clears the M400/M401 tier gates).
+  Tier 3 (question tree) waits on A0. This is the v0-bar demo hero — the
+  sharpened bar requires the judgment taxonomy running on HubSpot objects,
+  not a plain dashboard.
+- [ ] **E6 (P1, expanded 2026-07-06)** — eval — Frozen HubSpot corpus + CI gate
+  mirroring the Gmail eval harness; measure classification quality per vendor,
+  not globally. Measure real-portal volume/rate-limit behavior here (spike
+  finding 9 budgeted it, never measured). **Folds in the overdue eng-review
+  CRITICAL:** CI is still mock-only (`eval:mock`); add the budgeted real-model
+  eval job (nightly or label-gated on PRs touching `classify/` or manifests)
+  + prompt-contract snapshot tests (rendered prompt + tool schema per
+  manifest). E3 shipped without this gate; it does not slip past E6.
 - [ ] **E7 (P3)** — retro + connector #3 go/no-go — Measure time-to-connector
   for HubSpot; decide Zendesk vs Shopify (or stop and deepen) with that number.
   **Exit criteria (DX review, F8/F11):** (a) "connector authoring guide v1"
@@ -166,9 +190,25 @@ Each connector is a package that registers one manifest with the engine core:
   `PROPERTIES`/`LAST_MODIFIED_PROP` via `connectors/hubspot/manifest-binding.ts`
   (`hubspotCodeBinding`) — drift between `types.ts` and the manifest now fails
   M310/M311/M312. 23 tests; `npm run manifest:check` green.
-- [ ] **E8 (P1, GATED)** — elicit-skeleton — **Gate (founder, 2026-07-02): does
-  not start until the 5 manual FDE interview sessions in product.md's
-  Assignment are done** (they produce question-tree v1). Interview skeleton: per-vendor question
+- [ ] **A0 (P1, GATE, NEW id 2026-07-06 — content unchanged from product.md's
+  Assignment)** — five manual FDE interview sessions: write the 10 questions,
+  run them on yourself (HubSpot sandbox + Gmail) and on ONE other tool-user,
+  sketch the implied apps, record reactions verbatim. Output = question-tree
+  v1 + first demand datapoint. No code; an afternoon. **Now the critical-path
+  bottleneck:** every code prerequisite of E8 (E2, E5) is done, so this gate
+  is the only thing standing between the engine and elicitation work.
+- [ ] **T-S (P1, NEW 2026-07-06)** — background sync worker — sync becomes a
+  real component before E8 choreography needs it (eng review flagged; still
+  synchronous inside `POST /api/sync` today). Sync-at-connect, `/api/sync/
+  status` progress, single-flight guard, restart behavior; periodic full-pull
+  reconcile hook (HubSpot deletes are invisible to incremental pulls — spike
+  finding 4); paginate the app's own `GET /api/emails` read path alongside.
+- [ ] **E8-pre (P1)** — A2UI evaluation spike before building the multi-view
+  app shell: adopt/wrap/reject with reasons, recorded here; record the
+  agent-facing-surface decision (product.md) alongside. Timeboxed <1 day.
+- [ ] **E8 (P1, GATED on A0)** — elicit-skeleton — **Gate (founder,
+  2026-07-02): does not start until the 5 manual FDE interview sessions (A0)
+  are done** (they produce question-tree v1). Interview skeleton: per-vendor question
   tree config (Assignment output = v1 content) + deterministic compile of
   stored answers → app-spec (multi-view extension of `src/viewspec/types.ts`,
   shape pinned in product.md). Per-step persisted state; resumable; answer
@@ -183,13 +223,49 @@ Each connector is a package that registers one manifest with the engine core:
   dual-generator pitfall: mock AND Claude paths both updated.
 
 Sequencing against the Gmail plan: T9 (trust UI) and T10 (CASA/OAuth
-verification) continue in parallel and are unaffected. E1 can start now; E2–E5
-land only with the Gmail CI gate green. E8 depends on E2+E5 (neutral spine +
-field catalog); E9/E10 follow E8. The product.md **v0 bar** (read-only HubSpot
-app from the interview; writes demoed on Gmail via T7) — canonical sequence
-per eng review 2026-07-02: **E1 → E2+E5 → E8, plus E3 taxonomy config on
-HubSpot objects** (the enrichment IS the demo hero). Combined ~CC 3-5 wks.
-"Reachable on E1+E8" alone was drift; product.md is canonical.
+verification) continue in parallel and are unaffected. ~~E1 can start now;
+E2–E5 land only with the Gmail CI gate green~~ (done — gate stayed green).
+E8 depends on E2+E5 (both done) and the A0 gate; E9/E10 follow E8. The
+product.md **v0 bar** (read-only HubSpot app from the interview; writes demoed
+on Gmail via T7) — canonical sequence per eng review 2026-07-02, restated
+against 2026-07-06 reality: **A0 ∥ E5.5 → E6 ∥ T-S → E8-pre → E8 → E9 → E10**
+(E5.5 carries the "E3 taxonomy config on HubSpot objects" clause — the
+enrichment IS the demo hero).
+
+## Next version — v0.2 (planned 2026-07-06)
+
+v0.1.x was the engine refactor; it is complete. **v0.2 has one job: close the
+interview→app loop on user #0** — the product.md v0 bar. Everything below is
+ordered by dependency; nothing new enters scope until the loop closes.
+
+| Order | Task | Ships as | Notes |
+|---|---|---|---|
+| 1 (now, ∥) | **A0** — 5 manual FDE sessions | no code | The E8 gate. Zero-cost start; do it this week — it is the only non-code bottleneck left. |
+| 1 (now, ∥) | **E5.5** — HubSpot fieldCatalog + taxonomy, manifest → Tier 2 | v0.1.7.0 | Demo hero. Rules-first classification; activates the E4 executors already in code. |
+| 2 | **E6** — HubSpot eval corpus + CI gate + real-model eval job | v0.1.8.0 | Closes the mock-only-CI CRITICAL before elicitation multiplies LLM surface area. |
+| 2 (∥) | **T-S** — background sync worker + reconcile + pagination | v0.1.9.0 | Pre-req for E8's sync-at-connect / reveal gating. Independent of E6; parallelize. |
+| 3 | **E8-pre** — A2UI verdict | recorded here | <1 day; shell design finalizes only after this. |
+| 4 | **E8** — interview skeleton + appspec compile + multi-view shell + spec sheet | v0.2.0.0 | Feature-flagged `/interview` until the bar. Consumes A0's tree. Largest task (~1-2 wk). |
+| 5 | **E9** — agent follow-ups + NL refinement overlay | v0.2.1.0 | Cost ceiling + degraded mode per product.md. |
+| 6 | **E10** — golden-transcript eval suite | v0.2.2.0 | ≥90% no-fallback gate; dual-generator rule. |
+
+**v0.2 exit = the v0 bar, verbatim from product.md:** connect HubSpot sandbox
+→ interview ≤10 min → working custom app with the judgment taxonomy running
+(≥1 view + ≥1 safe action; writes demoed on Gmail), zero code edits; same loop
+repeats on Gmail without engine-core changes. Due the same day the bar is hit:
+target-user #1 named + a pricing hypothesis (CEO-review deadline — undated
+"revisit later" is not allowed to survive into v0.3).
+
+Deliberately NOT in v0.2 (unchanged from the locked scope): E7 retro +
+connector-#3 go/no-go (runs after the bar, when the HubSpot number is real);
+connectors #3+; cross-vendor joins; embedded surfaces; multi-user token
+encryption. Standing queue item kept: /design-consultation (brand + DESIGN.md,
+open since 06-30) should land before E8's UI work starts — it is the only
+gstack-flagged item that blocks v0.2 quality rather than polish.
+
+Watch items carried into v0.2: post-generation edit rate (instrument in E9's
+NL bar from day one); the flip trigger on the agent-surface decision; the
+Gmail question tree is a real second authoring task inside E8, not free.
 
 ## Success criteria
 

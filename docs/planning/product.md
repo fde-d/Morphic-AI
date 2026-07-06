@@ -4,6 +4,14 @@
 Status: ACTIVE — this is the product definition. Approved by founder 2026-07-02
 (design doc: `~/.gstack/projects/fde-d-MVP/manav-main-design-20260702-113501.md`,
 adversarial-reviewed, 10 issues fixed).
+**Progress note (2026-07-06):** engine tasks E1, E-M, E2–E5 shipped
+(v0.1.2.0–v0.1.6.0); server hardening (P1) shipped; the real-model CI eval
+gate did NOT ship with E3 and is now folded into E6. The next-version plan
+(v0.2: A0 ∥ E5.5 → E6 ∥ T-S → E8-pre → E8 → E9 → E10) lives in
+[fde-engine.md](fde-engine.md) § "Next version — v0.2", written without a
+gstack review cycle; the review reports below stay as the 2026-07-02 record.
+The Assignment (five manual FDE sessions, now task A0) remains NOT DONE and
+is the critical-path bottleneck.
 Supersedes the product framing in [design.md](design.md) only — the 06-30
 locked architecture and T-tasks stand; design.md is now the plan for
 **instance #1** (the Gmail inbox).

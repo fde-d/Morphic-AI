@@ -15,6 +15,16 @@ import type { HubSpotWriter } from "./write-port.js";
 // seam. A0 validates and tunes the app loop after the MVP exists.
 // ============================================================================
 
+export const HUBSPOT_DEAL_STAGE_VALUES = [
+  "appointmentscheduled",
+  "qualifiedtobuy",
+  "presentationscheduled",
+  "decisionmakerboughtin",
+  "contractsent",
+  "closedwon",
+  "closedlost",
+] as const;
+
 export const HUBSPOT_WRITE_ACTIONS: ActionDef[] = [
   {
     name: "create-task",
@@ -45,7 +55,7 @@ export const HUBSPOT_WRITE_ACTIONS: ActionDef[] = [
     executorRef: "hubspot.update-deal-stage",
     params: [
       { name: "dealId", type: "id", required: true },
-      { name: "stage", type: "string", required: true },
+      { name: "stage", type: "enum", required: true, values: [...HUBSPOT_DEAL_STAGE_VALUES] },
     ],
   },
 ];

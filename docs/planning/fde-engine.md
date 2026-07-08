@@ -144,27 +144,19 @@ Each connector is a package that registers one manifest with the engine core:
   `default-catalog.ts` (Gmail catalog + `assertCatalogsMatch` drift guard),
   `viewSpecSchemaFor(catalog)` builds the ViewSpec zod schema per manifest.
   Tier<2 manifest → group-only catalog → any real spec falls back to default.
-- [ ] **E5.5 (P1, NEW 2026-07-06)** — hubspot-tier-up — HubSpot manifest
-  Tier 0 → Tier 2. (a) HubSpot `fieldCatalog` (deal/task/ticket/contact/company
-  fields from the spike's `PROPERTIES`, through E5's
-  `fieldCatalogFromManifest`); (b) HubSpot taxonomy as manifest config:
-  stalled_deal / overdue_task / unanswered_ticket / fyi — per spike finding 3
-  these are largely computable from vendor status + dates, so lead with E3's
-  rules-before-LLM slot and keep the LLM for the ambiguous remainder;
-  (c) manifest bump activates the E4 write executors already in code
-  (`hubspotCodeBinding` resolves M300; clears the M400/M401 tier gates).
-  Tier 3 waits on the seeded E8 question tree; A0 validates and tunes it after
-  the MVP loop exists. This is the v0-bar demo hero — the
-  sharpened bar requires the judgment taxonomy running on HubSpot objects,
-  not a plain dashboard.
-- [ ] **E6 (P1, expanded 2026-07-06)** — eval — Frozen HubSpot corpus + CI gate
+- [x] **E5.5 (P1, done 2026-07-08)** — hubspot-tier-up — HubSpot manifest
+  Tier 0 → Tier 2. (a) HubSpot `fieldCatalog` keeps all connector-requested
+  properties filterable and exposes only ViewSpec-supported neutral group/sort
+  axes; (b) HubSpot taxonomy ships as manifest config:
+  stalled_deal / overdue_task / unanswered_ticket / fyi, with rules-before-LLM
+  for status/date cases; (c) manifest bump activates the E4 write executors
+  already in code (`hubspotCodeBinding` resolves M300; clears the M400/M401 tier
+  gates). Tier 3 waits on seeded E8 question-tree content; A0 validates and
+  tunes it after the MVP loop exists.
+- [x] **E6 (P2, done 2026-07-05)** — eval — Frozen HubSpot corpus + CI gate
   mirroring the Gmail eval harness; measure classification quality per vendor,
-  not globally. Measure real-portal volume/rate-limit behavior here (spike
-  finding 9 budgeted it, never measured). **Folds in the overdue eng-review
-  CRITICAL:** CI is still mock-only (`eval:mock`); add the budgeted real-model
-  eval job (nightly or label-gated on PRs touching `classify/` or manifests)
-  + prompt-contract snapshot tests (rendered prompt + tool schema per
-  manifest). E3 shipped without this gate; it does not slip past E6.
+  not globally. **Shipped:** `eval/hubspot.corpus.seed.jsonl`,
+  vendor-aware `src/eval/run.ts`, `npm run eval:hubspot:mock`, and a CI gate.
 - [ ] **E7 (P3)** — retro + connector #3 go/no-go — Measure time-to-connector
   for HubSpot; decide Zendesk vs Shopify (or stop and deepen) with that number.
   **Exit criteria (DX review, F8/F11):** (a) "connector authoring guide v1"
@@ -186,7 +178,7 @@ Each connector is a package that registers one manifest with the engine core:
   / M4xx tier-gating), `integrity.ts` (`checkIntegrity` + `checkTiers` +
   `checkCodeSeam`), `load.ts` (`loadManifest`, `$comment` doc-key stripping),
   `check-cli.ts`. Two annotated example manifests: `examples/gmail.manifest.json`
-  (Tier 3, all sections) and `examples/hubspot.manifest.json` (Tier 0, matches
+  (Tier 3, all sections) and `examples/hubspot.manifest.json` (Tier 2 after
   the spike). The JSON↔code seam binds the HubSpot manifest to the connector's
   `PROPERTIES`/`LAST_MODIFIED_PROP` via `connectors/hubspot/manifest-binding.ts`
   (`hubspotCodeBinding`) — drift between `types.ts` and the manifest now fails
@@ -199,29 +191,27 @@ Each connector is a package that registers one manifest with the engine core:
   scope cut (2026-07-08):** A0 no longer gates the MVP; v0.2 ships with a seeded
   question tree and A0 validates/refines demand after the loop exists.
   Operating doc: [a0-fde-sessions.md](a0-fde-sessions.md).
-- [ ] **T-S (P1, NEW 2026-07-06)** — background sync worker — sync becomes a
-  real component before E8 choreography needs it (eng review flagged; still
-  synchronous inside `POST /api/sync` today). Sync-at-connect, `/api/sync/
-  status` progress, single-flight guard, restart behavior; periodic full-pull
-  reconcile hook (HubSpot deletes are invisible to incremental pulls — spike
-  finding 4); paginate the app's own `GET /api/emails` read path alongside.
+- [x] **T-S (P1, done 2026-07-08)** — background sync worker — sync is now a
+  real component before E8 choreography needs it. **Shipped:** sync-at-connect,
+  `/api/sync/status` progress, single-flight guard, restart-aware status,
+  periodic full-pull reconcile hook, and paginated app reads.
 - [ ] **E8-pre (P1)** — A2UI evaluation spike before building the multi-view
   app shell: adopt/wrap/reject with reasons, recorded here; record the
   agent-facing-surface decision (product.md) alongside. Timeboxed <1 day.
-- [ ] **E8 (P1)** — elicit-skeleton — MVP starts from a seeded per-vendor
-  question tree instead of waiting on A0's five manual sessions. Interview
-  skeleton: per-vendor question tree config + deterministic compile of stored
-  answers → app-spec (multi-view extension of `src/viewspec/types.ts`, shape
-  pinned in product.md). Per-step persisted state; resumable; answer revision
-  recompiles. Renderer/app-shell: multi-view tab container + vendor-neutral
-  action card. A0 later validates and revises the seed tree with real sessions.
-- [ ] **E9 (P2)** — elicit-agent — Agent follow-ups inside skeleton steps +
-  post-render refinement via generalized NL bar. Cost ceiling: 15 turns /
-  ~$1 per interview → drop to skeleton-only. Degraded mode = pure E8.
-- [ ] **E10 (P2)** — elicit-eval — Golden transcripts → expected app-specs.
-  Gate: schema-valid WITHOUT fallback on ≥90% + key-field match (views,
-  filters, actions). Degraded path always emits a valid spec. Mind the
-  dual-generator pitfall: mock AND Claude paths both updated.
+- [x] **E8 (P1, scaffold done 2026-07-05)** — elicit-skeleton — seeded
+  question-tree content can now drive the MVP without waiting on A0; A0 later
+  validates and revises the tree with real sessions. The compile/persist/renderer
+  plumbing exists against a stub tree.
+  **Shipped:** `src/elicit/` question tree + sessions + local persistence,
+  `src/appspec/` versioned AppSpec + per-view validation, deterministic
+  answer→app compile, and the HubSpot generated-app shell in `src/ui/`.
+- [x] **E9 (P2, scaffold done 2026-07-05)** — elicit-agent — mock agent
+  follow-ups inside skeleton steps plus post-render refinement replay through a
+  zod-validated overlay. Cost/budget failures degrade to pure skeleton mode.
+- [x] **E10 (P2, scaffold done 2026-07-05)** — elicit-eval — Golden
+  transcripts → expected app-specs. **Shipped:** `eval/elicit.goldens.jsonl`,
+  `npm run eval:elicit`, and CI gate requiring schema-valid, no-fallback key
+  field matches on ≥90% (currently 100% on the stub tree).
 
 Sequencing against the Gmail plan: T9 (trust UI) and T10 (CASA/OAuth
 verification) continue in parallel and are unaffected. ~~E1 can start now;
@@ -233,22 +223,23 @@ updated founder sequence as of 2026-07-08: **E5.5 ∥ T-S → E6 → E8-pre → 
 E8 → E9 → E10 → A0 validation**. E5.5 carries the "E3 taxonomy config on
 HubSpot objects" clause — the enrichment IS the demo hero.
 
-## Next version — v0.2 (planned 2026-07-06)
+## v0.2 status (updated 2026-07-08)
 
 v0.1.x was the engine refactor; it is complete. **v0.2 has one job: close the
-interview→app loop on user #0** — the product.md v0 bar. Everything below is
-ordered by dependency; nothing new enters scope until the loop closes.
+interview→app loop on user #0** — the product.md v0 bar. Main already carries
+the E6/E8/E9/E10 scaffold; this branch adds the missing E5.5/T-S work and moves
+A0 after the MVP loop.
 
-| Order | Task | Ships as | Notes |
-|---|---|---|---|
-| 1 (now, ∥) | **E5.5** — HubSpot fieldCatalog + taxonomy, manifest → Tier 2 | v0.1.7.0 | Demo hero. Rules-first classification; activates the E4 executors already in code. |
-| 1 (now, ∥) | **T-S** — background sync worker + reconcile + pagination | v0.1.9.0 | Pre-req for E8's sync-at-connect / reveal gating. Independent of E5.5; parallelize. |
-| 2 | **E6** — HubSpot eval corpus + CI gate + real-model eval job | v0.1.8.0 | Closes the mock-only-CI CRITICAL before elicitation multiplies LLM surface area. |
-| 3 | **E8-pre** — A2UI verdict | recorded here | <1 day; shell design finalizes only after this. |
-| 4 | **E8** — interview skeleton + appspec compile + multi-view shell + spec sheet | v0.2.0.0 | Feature-flagged `/interview` until the bar. Starts from seeded HubSpot/Gmail question trees; A0 validates later. |
-| 5 | **E9** — agent follow-ups + NL refinement overlay | v0.2.1.0 | Cost ceiling + degraded mode per product.md. |
-| 6 | **E10** — golden-transcript eval suite | v0.2.2.0 | ≥90% no-fallback gate; dual-generator rule. |
-| 7 | **A0** — 5 manual FDE sessions | no code | Post-MVP demand validation and question-tree tuning, not an MVP blocker. |
+| Status | Task | Notes |
+|---|---|---|
+| Done | **E5.5** — HubSpot fieldCatalog + taxonomy, manifest → Tier 2 | Demo hero. Rules-first classification; activates the E4 executors already in code. |
+| Done | **T-S** — background sync worker + reconcile + pagination | Pre-req for E8's sync-at-connect / reveal gating. |
+| Done | **E6** — HubSpot eval corpus + CI gate | Per-vendor eval path and HubSpot CI gate are in main. Real-model prompt-contract coverage remains an E6 follow-up. |
+| Todo | **E8-pre** — A2UI verdict | <1 day; shell design finalizes only after this. |
+| Scaffold done | **E8** — interview skeleton + appspec compile + multi-view shell + spec sheet | Starts from seeded HubSpot/Gmail question trees; A0 validates later. |
+| Scaffold done | **E9** — agent follow-ups + NL refinement overlay | Cost ceiling + degraded mode per product.md. |
+| Scaffold done | **E10** — golden-transcript eval suite | ≥90% no-fallback gate; dual-generator rule. |
+| Post-MVP | **A0** — 5 manual FDE sessions | Demand validation and question-tree tuning, not an MVP blocker. |
 
 **v0.2 exit = the v0 bar, verbatim from product.md:** connect HubSpot sandbox
 → interview ≤10 min → working custom app with the judgment taxonomy running

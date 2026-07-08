@@ -9,6 +9,7 @@ import { isActionRequired } from "../spine/types.js";
 
 export interface EvalCase {
   id: string;
+  vendorId?: string;
   predicted: string;
   actual: string;
 }

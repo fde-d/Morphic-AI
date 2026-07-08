@@ -59,6 +59,14 @@ describe("HubSpot executors", () => {
     expect(out).toMatchObject({ action: "update-deal-stage", target: "deals", dealId: "d-2", stage: "closedwon" });
   });
 
+  it("update-deal-stage: rejects stages outside the declared enum before touching the writer", async () => {
+    const { writer, reg } = setup();
+    await expect(
+      reg.run("update-deal-stage", { params: { dealId: "d-2", stage: "made-up-stage" } }),
+    ).rejects.toMatchObject({ code: "bad_params" });
+    expect(writer.calls).toHaveLength(0);
+  });
+
   it("rejects missing required params before touching the writer", async () => {
     const { writer, reg } = setup();
     await expect(reg.run("create-task", { params: {} })).rejects.toMatchObject({ code: "bad_params" });

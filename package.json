@@ -1,6 +1,6 @@
 {
   "name": "gmail-triage",
-  "version": "0.1.7.0",
+  "version": "0.2.0.0",
   "description": "AI action triage for Gmail — surfaces only the emails you owe a reply or action on.",
   "type": "module",
   "license": "MIT",
@@ -13,6 +13,8 @@
     "test:watch": "vitest",
     "eval": "tsx src/eval/run.ts",
     "eval:mock": "tsx src/eval/run.ts --mock",
+    "eval:hubspot:mock": "tsx src/eval/run.ts --mock --corpus eval/hubspot.corpus.seed.jsonl --vendor hubspot",
+    "eval:elicit": "tsx src/elicit/eval-run.ts",
     "gmail:auth": "tsx src/ingest/gmail/authorize.ts",
     "gmail:poll": "tsx src/ingest/gmail/poll-once.ts",
     "sync": "tsx src/pipeline/sync-cli.ts",

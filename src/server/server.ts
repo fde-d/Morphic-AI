@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { pathToFileURL } from "node:url";
 import { loadDotEnv } from "../env.js";
 import { buildDeps } from "../pipeline/deps.js";
-import { syncOnce } from "../pipeline/sync.js";
+import { createSyncWorker, schedulePeriodicReconcile, type SyncWorker } from "../pipeline/sync.js";
 import { GmailAuthError } from "../ingest/gmail/errors.js";
 import { buildGenerator } from "../viewspec/build-generator.js";
 import { buildWriter } from "../actions/build-writer.js";
@@ -13,6 +13,7 @@ import { pushNewActions, sendDigestIfDue, sendDigestNow } from "../notify/notify
 import { digestHourFrom } from "../notify/schedule.js";
 import { PushSubscriptionJson } from "../notify/types.js";
 import { HOST, allowedOrigin, isAuthorized, resolveApiToken } from "./auth.js";
+import type { ClassifiedEmail } from "../spine/types.js";
 
 // Minimal API the PWA reads from (design: the app renders the classified spine).
 // Routes:
@@ -31,6 +32,7 @@ import { HOST, allowedOrigin, isAuthorized, resolveApiToken } from "./auth.js";
 // fakes and a fixed token instead of the real Gmail/Claude wiring.
 export interface HandlerCtx {
   deps: ReturnType<typeof buildDeps>;
+  syncWorker: SyncWorker;
   generator: ReturnType<typeof buildGenerator>;
   writer: ReturnType<typeof buildWriter>;
   notifyDeps: {
@@ -45,6 +47,12 @@ export interface HandlerCtx {
 // Build the real process context from env (Gmail + Claude + file stores).
 function buildCtx(): HandlerCtx {
   const deps = buildDeps();
+  const syncWorker = createSyncWorker(deps, {
+    // T-S seam: vendors whose incremental APIs miss deletes (HubSpot) plug a
+    // full-pull reconcile here. Gmail keeps the no-op hook until its connector
+    // is generalized onto the same item store.
+    reconcile: async () => ({ checked: deps.store.all().length, removed: 0 }),
+  });
   // One generator for the process. Claude when an API key is present; the
   // keyless mock otherwise, so the endpoint still reshapes common instructions.
   const generator = buildGenerator();
@@ -57,6 +65,7 @@ function buildCtx(): HandlerCtx {
   const notifier = buildNotifier(notifyState);
   return {
     deps,
+    syncWorker,
     generator,
     writer,
     notifyDeps: { store: deps.store, state: notifyState, notifier },
@@ -74,7 +83,7 @@ export function createHandler(ctx: HandlerCtx) {
 }
 
 async function handle(ctx: HandlerCtx, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const { deps, generator, writer, notifyDeps } = ctx;
+  const { deps, syncWorker, generator, writer, notifyDeps } = ctx;
   cors(res, ctx.origin);
   const url = new URL(req.url ?? "/", `http://localhost`);
 
@@ -88,20 +97,35 @@ async function handle(ctx: HandlerCtx, req: IncomingMessage, res: ServerResponse
   }
 
   if (req.method === "GET" && url.pathname === "/api/emails") {
+    const page = paginateEmails(deps.store.all(), url.searchParams);
+    if (!page.ok) return sendJson(res, 400, { error: "bad pagination" });
     return sendJson(res, 200, {
-      emails: deps.store.all(),
+      emails: page.emails,
       cursor: deps.store.cursor() ?? null,
       syncedAt: deps.store.syncedAt() ?? null,
+      page: page.page,
     });
   }
 
+  if (req.method === "GET" && url.pathname === "/api/sync/status") {
+    return sendJson(res, 200, syncWorker.status());
+  }
+
   if (req.method === "POST" && url.pathname === "/api/sync") {
-    const result = await syncOnce(deps);
+    const run = syncWorker.start("manual");
+    const result = await run.result;
     // Instant channel: buzz for any newly classified high-confidence action.
     // Notify failures propagate as a 500 only if the notifier itself throws;
     // WebPushNotifier swallows per-endpoint delivery errors by design.
-    const notified = await pushNewActions(notifyDeps);
-    return sendJson(res, 200, { ...result, notified, total: deps.store.all().length });
+    const notified = run.joined ? 0 : await pushNewActions(notifyDeps);
+    return sendJson(res, 200, {
+      fetched: result.fetched,
+      added: result.added,
+      notified,
+      total: deps.store.all().length,
+      joined: run.joined,
+      status: syncWorker.status(),
+    });
   }
 
   if (req.method === "GET" && url.pathname === "/api/push/key") {
@@ -161,6 +185,50 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+interface EmailPage {
+  total: number;
+  limit: number | null;
+  offset: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+}
+
+type PaginatedEmails =
+  | { ok: true; emails: ClassifiedEmail[]; page: EmailPage }
+  | { ok: false };
+
+function paginateEmails(emails: ClassifiedEmail[], params: URLSearchParams): PaginatedEmails {
+  const limit = intParam(params, "limit");
+  const offset = intParam(params, "offset");
+  if (limit === "bad" || offset === "bad") return { ok: false };
+  if (limit != null && limit < 1) return { ok: false };
+
+  const start = offset ?? 0;
+  const end = limit == null ? undefined : start + limit;
+  const pageEmails = emails.slice(start, end);
+  const nextOffset = start + pageEmails.length;
+  const hasMore = nextOffset < emails.length;
+  return {
+    ok: true,
+    emails: pageEmails,
+    page: {
+      total: emails.length,
+      limit,
+      offset: start,
+      hasMore,
+      nextOffset: hasMore ? nextOffset : null,
+    },
+  };
+}
+
+function intParam(params: URLSearchParams, name: string): number | null | "bad" {
+  const raw = params.get(name);
+  if (raw == null) return null;
+  if (!/^\d+$/.test(raw)) return "bad";
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : "bad";
+}
+
 // Read a JSON request body, capped so a runaway payload can't exhaust memory.
 async function readJson(req: IncomingMessage): Promise<unknown> {
   const MAX = 8 * 1024;
@@ -190,6 +258,7 @@ function main(): void {
   const ctx = buildCtx();
   const DIGEST_HOUR = digestHourFrom();
   const PORT = Number(process.env.PORT ?? "8787");
+  const RECONCILE_INTERVAL_MS = envPositiveInt("SYNC_RECONCILE_INTERVAL_MS");
 
   const server = createServer(createHandler(ctx));
   server.listen(PORT, HOST, () => {
@@ -197,6 +266,7 @@ function main(): void {
     console.log(`Auth: local bearer token required (data/.api-token); CORS origin ${ctx.origin}`);
     console.log(`Store: ${ctx.deps.store.all().length} email(s) loaded from data/spine.json`);
     console.log(`Notify: ${vapidPublicKey() ? "web push" : "mock (set VAPID keys to enable)"}, digest at ${DIGEST_HOUR}:00`);
+    void ctx.syncWorker.start("connect").result.catch((err) => console.error("initial sync failed:", errorLogMessage(err)));
   });
 
   // Daily digest: check once a minute whether this tick crossed the digest hour.
@@ -205,6 +275,22 @@ function main(): void {
     sendDigestIfDue(ctx.notifyDeps, DIGEST_HOUR).catch((err) => console.error("digest failed:", err));
   }, 60_000);
   digestTimer.unref(); // never keep the process alive just for the timer
+
+  if (RECONCILE_INTERVAL_MS) {
+    schedulePeriodicReconcile(ctx.syncWorker, {
+      intervalMs: RECONCILE_INTERVAL_MS,
+      onError: (err) => console.error("reconcile sync failed:", errorLogMessage(err)),
+    });
+  }
+}
+
+function envPositiveInt(name: string): number | null {
+  const parsed = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function errorLogMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 // tsx runs this file directly; vitest imports it. Only boot in the former.

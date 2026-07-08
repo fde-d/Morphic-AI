@@ -153,7 +153,8 @@ Each connector is a package that registers one manifest with the engine core:
   rules-before-LLM slot and keep the LLM for the ambiguous remainder;
   (c) manifest bump activates the E4 write executors already in code
   (`hubspotCodeBinding` resolves M300; clears the M400/M401 tier gates).
-  Tier 3 (question tree) waits on A0. This is the v0-bar demo hero — the
+  Tier 3 waits on the seeded E8 question tree; A0 validates and tunes it after
+  the MVP loop exists. This is the v0-bar demo hero — the
   sharpened bar requires the judgment taxonomy running on HubSpot objects,
   not a plain dashboard.
 - [ ] **E6 (P1, expanded 2026-07-06)** — eval — Frozen HubSpot corpus + CI gate
@@ -190,13 +191,14 @@ Each connector is a package that registers one manifest with the engine core:
   `PROPERTIES`/`LAST_MODIFIED_PROP` via `connectors/hubspot/manifest-binding.ts`
   (`hubspotCodeBinding`) — drift between `types.ts` and the manifest now fails
   M310/M311/M312. 23 tests; `npm run manifest:check` green.
-- [ ] **A0 (P1, GATE, NEW id 2026-07-06 — content unchanged from product.md's
-  Assignment)** — five manual FDE interview sessions: write the 10 questions,
-  run them on yourself (HubSpot sandbox + Gmail) and on ONE other tool-user,
-  sketch the implied apps, record reactions verbatim. Output = question-tree
-  v1 + first demand datapoint. No code; an afternoon. **Now the critical-path
-  bottleneck:** every code prerequisite of E8 (E2, E5) is done, so this gate
-  is the only thing standing between the engine and elicitation work.
+- [ ] **A0 (P1, POST-MVP VALIDATION, NEW id 2026-07-06 — content unchanged from
+  product.md's Assignment)** — five manual FDE interview sessions: write the 10
+  questions, run them on yourself (HubSpot sandbox + Gmail) and on ONE other
+  tool-user, sketch the implied apps, record reactions verbatim. Output =
+  question-tree v1 + first demand datapoint. No code; an afternoon. **Founder
+  scope cut (2026-07-08):** A0 no longer gates the MVP; v0.2 ships with a seeded
+  question tree and A0 validates/refines demand after the loop exists.
+  Operating doc: [a0-fde-sessions.md](a0-fde-sessions.md).
 - [ ] **T-S (P1, NEW 2026-07-06)** — background sync worker — sync becomes a
   real component before E8 choreography needs it (eng review flagged; still
   synchronous inside `POST /api/sync` today). Sync-at-connect, `/api/sync/
@@ -206,14 +208,13 @@ Each connector is a package that registers one manifest with the engine core:
 - [ ] **E8-pre (P1)** — A2UI evaluation spike before building the multi-view
   app shell: adopt/wrap/reject with reasons, recorded here; record the
   agent-facing-surface decision (product.md) alongside. Timeboxed <1 day.
-- [ ] **E8 (P1, GATED on A0)** — elicit-skeleton — **Gate (founder,
-  2026-07-02): does not start until the 5 manual FDE interview sessions (A0)
-  are done** (they produce question-tree v1). Interview skeleton: per-vendor question
-  tree config (Assignment output = v1 content) + deterministic compile of
-  stored answers → app-spec (multi-view extension of `src/viewspec/types.ts`,
-  shape pinned in product.md). Per-step persisted state; resumable; answer
-  revision recompiles. Renderer/app-shell: multi-view tab container +
-  vendor-neutral action card.
+- [ ] **E8 (P1)** — elicit-skeleton — MVP starts from a seeded per-vendor
+  question tree instead of waiting on A0's five manual sessions. Interview
+  skeleton: per-vendor question tree config + deterministic compile of stored
+  answers → app-spec (multi-view extension of `src/viewspec/types.ts`, shape
+  pinned in product.md). Per-step persisted state; resumable; answer revision
+  recompiles. Renderer/app-shell: multi-view tab container + vendor-neutral
+  action card. A0 later validates and revises the seed tree with real sessions.
 - [ ] **E9 (P2)** — elicit-agent — Agent follow-ups inside skeleton steps +
   post-render refinement via generalized NL bar. Cost ceiling: 15 turns /
   ~$1 per interview → drop to skeleton-only. Degraded mode = pure E8.
@@ -225,12 +226,12 @@ Each connector is a package that registers one manifest with the engine core:
 Sequencing against the Gmail plan: T9 (trust UI) and T10 (CASA/OAuth
 verification) continue in parallel and are unaffected. ~~E1 can start now;
 E2–E5 land only with the Gmail CI gate green~~ (done — gate stayed green).
-E8 depends on E2+E5 (both done) and the A0 gate; E9/E10 follow E8. The
-product.md **v0 bar** (read-only HubSpot app from the interview; writes demoed
-on Gmail via T7) — canonical sequence per eng review 2026-07-02, restated
-against 2026-07-06 reality: **A0 ∥ E5.5 → E6 ∥ T-S → E8-pre → E8 → E9 → E10**
-(E5.5 carries the "E3 taxonomy config on HubSpot objects" clause — the
-enrichment IS the demo hero).
+E8 depends on E2+E5 (both done), E5.5, and the sync worker; A0 is now
+post-MVP validation, not a gate. E9/E10 follow E8. The product.md **v0 bar**
+(read-only HubSpot app from the interview; writes demoed on Gmail via T7) —
+updated founder sequence as of 2026-07-08: **E5.5 ∥ T-S → E6 → E8-pre → seeded
+E8 → E9 → E10 → A0 validation**. E5.5 carries the "E3 taxonomy config on
+HubSpot objects" clause — the enrichment IS the demo hero.
 
 ## Next version — v0.2 (planned 2026-07-06)
 
@@ -240,14 +241,14 @@ ordered by dependency; nothing new enters scope until the loop closes.
 
 | Order | Task | Ships as | Notes |
 |---|---|---|---|
-| 1 (now, ∥) | **A0** — 5 manual FDE sessions | no code | The E8 gate. Zero-cost start; do it this week — it is the only non-code bottleneck left. |
 | 1 (now, ∥) | **E5.5** — HubSpot fieldCatalog + taxonomy, manifest → Tier 2 | v0.1.7.0 | Demo hero. Rules-first classification; activates the E4 executors already in code. |
+| 1 (now, ∥) | **T-S** — background sync worker + reconcile + pagination | v0.1.9.0 | Pre-req for E8's sync-at-connect / reveal gating. Independent of E5.5; parallelize. |
 | 2 | **E6** — HubSpot eval corpus + CI gate + real-model eval job | v0.1.8.0 | Closes the mock-only-CI CRITICAL before elicitation multiplies LLM surface area. |
-| 2 (∥) | **T-S** — background sync worker + reconcile + pagination | v0.1.9.0 | Pre-req for E8's sync-at-connect / reveal gating. Independent of E6; parallelize. |
 | 3 | **E8-pre** — A2UI verdict | recorded here | <1 day; shell design finalizes only after this. |
-| 4 | **E8** — interview skeleton + appspec compile + multi-view shell + spec sheet | v0.2.0.0 | Feature-flagged `/interview` until the bar. Consumes A0's tree. Largest task (~1-2 wk). |
+| 4 | **E8** — interview skeleton + appspec compile + multi-view shell + spec sheet | v0.2.0.0 | Feature-flagged `/interview` until the bar. Starts from seeded HubSpot/Gmail question trees; A0 validates later. |
 | 5 | **E9** — agent follow-ups + NL refinement overlay | v0.2.1.0 | Cost ceiling + degraded mode per product.md. |
 | 6 | **E10** — golden-transcript eval suite | v0.2.2.0 | ≥90% no-fallback gate; dual-generator rule. |
+| 7 | **A0** — 5 manual FDE sessions | no code | Post-MVP demand validation and question-tree tuning, not an MVP blocker. |
 
 **v0.2 exit = the v0 bar, verbatim from product.md:** connect HubSpot sandbox
 → interview ≤10 min → working custom app with the judgment taxonomy running

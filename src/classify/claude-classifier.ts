@@ -54,6 +54,7 @@ export class ClaudeClassifier implements Classifier {
   private readonly client: Anthropic;
   private readonly model: string;
   private readonly taxonomy: ResolvedTaxonomy;
+  private readonly canUsePrefilterVerdict: boolean;
   private readonly system: string;
   private readonly tool: ReturnType<typeof buildTool>;
 
@@ -65,15 +66,17 @@ export class ClaudeClassifier implements Classifier {
     this.taxonomy =
       opts.taxonomy ??
       (opts.manifest ? resolveTaxonomy(opts.manifest) : DEFAULT_TAXONOMY);
+    this.canUsePrefilterVerdict = supportsAutoIncludeVerdict(this.taxonomy);
     // Composed once per classifier — the prompt is taxonomy-derived, not per-message.
     this.system = renderSystemPrompt(this.taxonomy);
     this.tool = buildTool(this.taxonomy);
   }
 
   async classify(msg: RawMessage): Promise<Classification> {
-    // Cost control: obvious action emails skip the LLM entirely. The pre-filter
-    // never excludes, so this only short-circuits confident YES cases.
-    if (prefilter(msg) === "auto_include") {
+    // Cost control: obvious Gmail action emails skip the LLM entirely. The
+    // pre-filter never excludes, so this only short-circuits confident YES cases
+    // when the taxonomy can accept the Gmail-shaped auto verdict.
+    if (this.canUsePrefilterVerdict && prefilter(msg) === "auto_include") {
       return autoIncludeVerdict(msg);
     }
 
@@ -115,6 +118,10 @@ function renderPrompt(msg: RawMessage): string {
     truncate(msg.body, 4000),
     thread,
   ].join("\n");
+}
+
+function supportsAutoIncludeVerdict(tax: ResolvedTaxonomy): boolean {
+  return classNames(tax).includes("needs_action");
 }
 
 function truncate(s: string, n: number): string {

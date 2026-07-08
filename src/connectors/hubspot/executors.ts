@@ -9,11 +9,10 @@ import type { HubSpotWriter } from "./write-port.js";
 // these operate on ids the planner/UI pass as params (dealId, contactId), not
 // on an existing spine item, so they ignore invocation.itemId.
 //
-// HUBSPOT_WRITE_ACTIONS is the manifest slice these implement. It lives here as
-// the single source until the bundled hubspot manifest bumps to Tier 3 (blocked
-// on HubSpot taxonomy + fieldCatalog, E3/E5); manifest-binding.ts already lists
-// these executorRefs so the JSON↔code seam (M300) is satisfiable the moment it
-// does.
+// HUBSPOT_WRITE_ACTIONS is the code-side mirror of the manifest's safe-write
+// slice. HubSpot is still declared Tier 2 until the seeded E8 question tree
+// lands, but the manifest already names these executorRefs so M300 guards the
+// seam. A0 validates and tunes the app loop after the MVP exists.
 // ============================================================================
 
 export const HUBSPOT_WRITE_ACTIONS: ActionDef[] = [

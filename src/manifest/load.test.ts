@@ -28,10 +28,10 @@ describe("example manifests", () => {
     expect(m.actions.map((a) => a.name)).toEqual(["done", "archive", "snooze"]);
   });
 
-  it("HubSpot (config #2) validates as Tier 0 with its code seam", () => {
+  it("HubSpot (config #2) validates as Tier 2 with its code seam", () => {
     const m = loadManifest(read("hubspot.manifest.json"), { codeBinding: hubspotCodeBinding() });
     expect(m.vendorId).toBe("hubspot");
-    expect(m.tier).toBe(0);
+    expect(m.tier).toBe(2);
     // The seam guard: manifest fields match connectors/hubspot/types.ts.
     expect(m.objectTypes.map((o) => o.name)).toEqual([
       "contacts",
@@ -41,6 +41,13 @@ describe("example manifests", () => {
       "tickets",
     ]);
     expect(m.associations.filter((a) => a.fillsParties)).toHaveLength(3);
+    expect(m.taxonomy?.labels.map((l) => l.name)).toEqual([
+      "stalled_deal",
+      "overdue_task",
+      "unanswered_ticket",
+      "fyi",
+    ]);
+    expect(m.fieldCatalog?.defaultView).toBe("HubSpot judgment queue");
   });
 });
 

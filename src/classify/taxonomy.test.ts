@@ -135,6 +135,19 @@ describe("applyRules — rules-before-LLM evaluator", () => {
       expect(applyRules(before, item({ dueDate: "not-a-date" }))).toBeNull();
     });
 
+    it('before/after can compare against the caller clock with value "now"', () => {
+      const now = new Date("2026-07-08T12:00:00Z");
+      const overdue = [rule({ field: "hs_timestamp", op: "before", value: "now" }, "overdue_task")];
+      const future = [rule({ field: "hs_timestamp", op: "after", value: "now" }, "overdue_task")];
+
+      const pastTask = item({ payload: { hs_timestamp: "2026-07-07T12:00:00Z" } });
+      const futureTask = item({ payload: { hs_timestamp: "2026-07-09T12:00:00Z" } });
+
+      expect(applyRules(overdue, pastTask, now)?.actionClass).toBe("overdue_task");
+      expect(applyRules(overdue, futureTask, now)).toBeNull();
+      expect(applyRules(future, futureTask, now)?.actionClass).toBe("overdue_task");
+    });
+
     it("isEmpty matches missing OR empty; isNotEmpty matches present non-empty", () => {
       const empty = [rule({ field: "status", op: "isEmpty" })];
       expect(applyRules(empty, item())).not.toBeNull(); // missing
@@ -149,6 +162,13 @@ describe("applyRules — rules-before-LLM evaluator", () => {
       const r = [rule({ field: "dealstage", op: "equals", value: "stalled" })];
       expect(applyRules(r, item({ payload: { dealstage: "stalled" } }))).not.toBeNull();
       expect(applyRules(r, item({ payload: { dealstage: "won" } }))).toBeNull();
+    });
+
+    it("returns a valid verdict for manifest-specific HubSpot labels", () => {
+      const r = [rule({ field: "dealstage", op: "equals", value: "stalled" }, "stalled_deal")];
+      const v = applyRules(r, item({ payload: { dealstage: "stalled" } }));
+      expect(v?.actionClass).toBe("stalled_deal");
+      expect(() => Classification.parse(v)).not.toThrow();
     });
 
     it("a non-scalar field (parties) reads as absent → no match", () => {

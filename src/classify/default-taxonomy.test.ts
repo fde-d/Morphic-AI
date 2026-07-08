@@ -4,11 +4,9 @@ import { classNames } from "./taxonomy.js";
 import { ActionClass } from "../spine/types.js";
 
 // ============================================================================
-// E3 drift guard: the tool enum is manifest-derived, but Classification
-// .actionClass is still the fixed 4-value ActionClass enum (widening deferred to
-// the HubSpot-taxonomy epic). assertLabelsMatchEnum keeps them equal so a
-// manifest edit that adds a label the spine can't store fails LOUDLY at startup,
-// not deep inside classify().
+// E3 drift guard: Gmail's tool enum is manifest-derived, but the default Gmail
+// taxonomy still needs to match the legacy Gmail ActionClass enum used by evals
+// and the default ViewSpec. Other connectors can use their own manifest labels.
 // ============================================================================
 
 describe("assertLabelsMatchEnum", () => {
@@ -24,7 +22,7 @@ describe("assertLabelsMatchEnum", () => {
     ).not.toThrow();
   });
 
-  it("throws when the label set gains an unknown label", () => {
+  it("throws when the Gmail label set gains a non-Gmail label", () => {
     expect(() =>
       assertLabelsMatchEnum(
         ["needs_reply", "needs_action", "fyi", "ignore", "overdue_task"],

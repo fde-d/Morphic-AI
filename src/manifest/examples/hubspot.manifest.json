@@ -1,8 +1,8 @@
 {
-  "$comment": "Connector #2, HubSpot — Tier 0 (read-only), exactly what the E1 spike shipped: pull five object types, render a dashboard, no enrichment/planner/write layers yet (those arrive with E3/E5/E4 and bump the tier). Its fields + lastModifiedProp mirror PROPERTIES + LAST_MODIFIED_PROP in src/connectors/hubspot/types.ts; the JSON↔code seam check (hubspotCodeBinding) fails if the two ever drift. This is the finding-6/finding-4 guardrail as a test.",
+  "$comment": "Connector #2, HubSpot — Tier 2. E1 shipped the read path; E5.5 adds the HubSpot judgment taxonomy plus planner field catalog while keeping the JSON↔code seam against PROPERTIES + LAST_MODIFIED_PROP in src/connectors/hubspot/types.ts. Safe-write action refs from E4 are declared so hubspotCodeBinding proves the executors exist; the seeded E8 question tree is the remaining Tier-3 app-loop step, with A0 moved to post-MVP validation.",
   "vendorId": "hubspot",
   "displayName": "HubSpot",
-  "tier": 0,
+  "tier": 2,
 
   "auth": {
     "$comment": "Spike used a single-tenant private-app Bearer token; multi-tenant OAuth is deferred (client.ts). private-app-token needs no authUrl/tokenUrl.",
@@ -94,5 +94,115 @@
     },
     { "from": "deals", "to": "contacts", "fillsParties": true },
     { "from": "tickets", "to": "contacts", "fillsParties": true }
+  ],
+
+  "taxonomy": {
+    "$comment": "Tier 1. HubSpot's judgment taxonomy is business-object native, not the Gmail action-class set. Rules run before the LLM for status/date cases the current single-condition rule language can represent; ambiguous records fall through to the HubSpot framing prompt.",
+    "labels": [
+      { "name": "stalled_deal", "description": "a deal appears blocked or past its expected close date and needs sales attention." },
+      { "name": "overdue_task", "description": "a HubSpot task is past its due timestamp and should be completed or rescheduled." },
+      { "name": "unanswered_ticket", "description": "a ticket appears to be waiting on the user's team or otherwise needs a support response." },
+      { "name": "fyi", "description": "useful CRM context with no immediate action required." }
+    ],
+    "rules": [
+      { "label": "fyi", "when": { "field": "dealstage", "op": "equals", "value": "closedwon" } },
+      { "label": "fyi", "when": { "field": "dealstage", "op": "equals", "value": "closedlost" } },
+      { "label": "fyi", "when": { "field": "hs_task_status", "op": "equals", "value": "COMPLETED" } },
+      { "label": "fyi", "when": { "field": "hs_task_status", "op": "equals", "value": "completed" } },
+      { "label": "fyi", "when": { "field": "hs_pipeline_stage", "op": "equals", "value": "closed" } },
+      { "label": "fyi", "when": { "field": "hs_pipeline_stage", "op": "equals", "value": "CLOSED" } },
+      { "label": "stalled_deal", "when": { "field": "dealstage", "op": "equals", "value": "stalled" } },
+      { "label": "stalled_deal", "when": { "field": "closedate", "op": "before", "value": "now" } },
+      { "label": "overdue_task", "when": { "field": "hs_timestamp", "op": "before", "value": "now" } },
+      { "label": "unanswered_ticket", "when": { "field": "hs_pipeline_stage", "op": "equals", "value": "waiting_on_us" } },
+      { "label": "unanswered_ticket", "when": { "field": "hs_pipeline_stage", "op": "equals", "value": "new" } }
+    ],
+    "promptTemplate": "You triage HubSpot CRM records for one operator. Decide whether this deal, task, ticket, contact, or company needs sales/support action, or is simply FYI context."
+  },
+
+  "fieldCatalog": {
+    "$comment": "Tier 2. Filterable keeps every field the HubSpot connector requests (PROPERTIES plus per-object lastModifiedProp) along with neutral enrichment axes. Groupable/sortable list only neutral axes the current ViewSpec engine can execute; vendor-specific group/sort axes wait for the generic field-filter/group/sort layer.",
+    "filterable": [
+      "objectType",
+      "label",
+      "status",
+      "band",
+      "dueDate",
+      "updatedAt",
+      "party",
+      "firstname",
+      "lastname",
+      "email",
+      "lifecyclestage",
+      "hs_lead_status",
+      "lastmodifieddate",
+      "name",
+      "domain",
+      "industry",
+      "hs_lastmodifieddate",
+      "dealname",
+      "amount",
+      "dealstage",
+      "pipeline",
+      "closedate",
+      "hubspot_owner_id",
+      "hs_task_subject",
+      "hs_task_body",
+      "hs_task_status",
+      "hs_task_priority",
+      "hs_timestamp",
+      "subject",
+      "content",
+      "hs_pipeline_stage",
+      "hs_ticket_priority"
+    ],
+    "groupable": [
+      "label",
+      "band",
+      "dueDate"
+    ],
+    "sortable": [
+      "dueDate",
+      "createdAt",
+      "confidence",
+      "party"
+    ],
+    "defaultView": "HubSpot judgment queue"
+  },
+
+  "actions": [
+    {
+      "$comment": "Safe-write executor refs from E4. The manifest stays Tier 2 because the seeded E8 question tree is still needed for the full Tier-3 app loop; A0 now validates and tunes that loop after the MVP exists. M300 proves each declared HubSpot write has code behind it.",
+      "name": "create-task",
+      "safety": "safe-write",
+      "target": "tasks",
+      "params": [
+        { "name": "subject", "type": "string", "required": true },
+        { "name": "body", "type": "string", "required": false },
+        { "name": "dueDate", "type": "date", "required": false },
+        { "name": "contactId", "type": "id", "required": false }
+      ],
+      "executorRef": "hubspot.create-task"
+    },
+    {
+      "name": "add-note",
+      "safety": "safe-write",
+      "target": "deals",
+      "params": [
+        { "name": "dealId", "type": "id", "required": true },
+        { "name": "body", "type": "string", "required": true }
+      ],
+      "executorRef": "hubspot.add-note"
+    },
+    {
+      "name": "update-deal-stage",
+      "safety": "safe-write",
+      "target": "deals",
+      "params": [
+        { "name": "dealId", "type": "id", "required": true },
+        { "name": "stage", "type": "string", "required": true }
+      ],
+      "executorRef": "hubspot.update-deal-stage"
+    }
   ]
 }

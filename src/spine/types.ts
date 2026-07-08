@@ -23,8 +23,15 @@ import { Party } from "./item.js";
 // app keeps reading the flat fields, and nothing had to change at once.
 // ============================================================================
 
-// What the user owes the email, if anything.
-export const ActionClass = z.enum(["needs_reply", "needs_action", "fyi", "ignore"]);
+// Gmail's legacy action-class vocabulary. Kept as a precise enum because the
+// Gmail eval corpus and default ViewSpec still want the old literal union.
+export const GMAIL_ACTION_CLASS_VALUES = [
+  "needs_reply",
+  "needs_action",
+  "fyi",
+  "ignore",
+] as const;
+export const ActionClass = z.enum(GMAIL_ACTION_CLASS_VALUES);
 export type ActionClass = z.infer<typeof ActionClass>;
 
 // Finer-grained kind of action. "needs_action" is not one thing (design doc /
@@ -38,13 +45,18 @@ export type ActionType = z.infer<typeof ActionType>;
 export const SenderImportance = z.enum(["high", "normal", "low"]);
 export type SenderImportance = z.infer<typeof SenderImportance>;
 
-export const POSITIVE_CLASSES: ReadonlySet<ActionClass> = new Set<ActionClass>([
+export const POSITIVE_CLASSES: ReadonlySet<string> = new Set<string>([
   "needs_reply",
   "needs_action",
+  "stalled_deal",
+  "overdue_task",
+  "unanswered_ticket",
 ]);
 
-// Is this email one the user actually owes action on?
-export function isActionRequired(cls: ActionClass): boolean {
+// Is this item one the user actually owes action on? Classification labels are
+// now manifest-derived (HubSpot adds stalled_deal/overdue_task/unanswered_ticket),
+// so this accepts any label string while preserving Gmail's positive classes.
+export function isActionRequired(cls: string): boolean {
   return POSITIVE_CLASSES.has(cls);
 }
 
@@ -65,7 +77,7 @@ export function bandFor(score: number): ConfidenceBand {
 
 // The model's verdict on a single email/thread.
 export const Classification = z.object({
-  actionClass: ActionClass,
+  actionClass: z.string().min(1),
   actionType: ActionType,
   // 0..1; the only source of truth for the band.
   confidence: z.number().min(0).max(1),

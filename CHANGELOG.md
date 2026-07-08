@@ -7,6 +7,10 @@ Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
 
 ### Added
 
+- E5.5 HubSpot Tier 2: the HubSpot manifest now declares its business-object
+  judgment taxonomy (`stalled_deal`, `overdue_task`, `unanswered_ticket`, `fyi`),
+  rules-before-LLM labels for obvious status/date cases, a planner field catalog,
+  and the safe-write executor refs already registered by E4.
 - HubSpot can now be evaluated separately from Gmail: the eval runner gates
   recall per vendor, `eval/hubspot.corpus.seed.jsonl` seeds the HubSpot corpus,
   and CI runs the HubSpot recall gate alongside the Gmail gate.
@@ -16,13 +20,30 @@ Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
   drop in without rebuilding the plumbing.
 - Elicit goldens now compile stored interview transcripts into expected
   app-specs, with CI enforcing schema-valid output and key-field matches.
+- T-S sync worker: `createSyncWorker` adds run status, sync-at-connect/manual
+  reasons, persisted last-sync status, scheduled full-pull reconcile, and server
+  endpoints for status/reconcile-aware sync flows.
+- A0 operating doc: manual FDE sessions are now documented as post-MVP
+  validation and question-tree tuning, not an MVP launch gate.
 
 ### Changed
 
+- HubSpot field catalog grouping/sorting now advertises only neutral axes the
+  current ViewSpec engine can execute; vendor-specific fields remain filterable
+  until generic field group/sort execution lands.
 - HubSpot deal-stage actions now use declared enum values, and generated action
   panels render readable enum chips like "Closed won" instead of raw CRM IDs.
 - The app shell now exposes Gmail and HubSpot surfaces side by side, keeping the
   Gmail queue intact while the HubSpot generated-app flow is built out.
+
+### Fixed
+
+- Gmail's auto-include prefilter no longer emits `needs_action` for non-Gmail
+  taxonomies such as HubSpot.
+- Scheduled reconcile requests made while another sync is in flight now queue a
+  follow-up reconcile instead of joining and disappearing.
+- `fieldCatalogFromManifest` rejects unsupported group/sort axes instead of
+  silently dropping them.
 
 ## [0.1.6.0] - 2026-07-05
 

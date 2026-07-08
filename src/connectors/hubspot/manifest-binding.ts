@@ -10,11 +10,10 @@ import type { CodeBinding } from "../../manifest/integrity.js";
 // properties the connector actually depends on for each object type.
 //
 // Executors: the create-task / add-note / update-deal-stage write executors
-// exist in code (E4, executors.ts) even though the bundled hubspot manifest is
-// still Tier 0 — so the JSON↔code seam (M300) resolves the moment the manifest
-// bumps to Tier 3 and declares those actions (blocked on HubSpot taxonomy +
-// fieldCatalog, E3/E5). Listing them now is harmless: the seam only checks
-// manifest→code, so unreferenced executors on a Tier-0 manifest pass.
+// exist in code (E4, executors.ts). The Tier-2 manifest declares those safe-write
+// refs early so the JSON↔code seam (M300) proves every promised HubSpot write has
+// a registered executor while the seeded E8 question tree remains the Tier-3
+// app-loop step. A0 is post-MVP validation.
 export function hubspotCodeBinding(): CodeBinding {
   const objectTypes: CodeBinding["objectTypes"] = {};
   for (const t of HUBSPOT_OBJECT_TYPES) {

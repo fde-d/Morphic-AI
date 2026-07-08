@@ -1,6 +1,12 @@
 # FDE Engine (v1 plan)
 
 Created 2026-07-02. Status: ACTIVE.
+**Update (2026-07-06, founder):** engine refactor is DONE — E1, E-M, E2, E3,
+E4, E5 all shipped (v0.1.2.0–v0.1.6.0), Gmail recall gate green throughout.
+The next-version plan (v0.2 arc, below under "Next version — v0.2") was
+written directly by the founder + agent without a gstack review cycle; the
+2026-07-02 gstack review reports and decision audit in product.md remain the
+record for everything locked before this date.
 Decision (founder, 2026-07-02 morning): the FDE engine is the most critical
 piece of the application. **Gmail stays connector #1** (no pivot, nothing built
 is thrown away); the [vendor API list](fde-vendor-api-list.md) becomes the
@@ -138,6 +144,15 @@ Each connector is a package that registers one manifest with the engine core:
   `default-catalog.ts` (Gmail catalog + `assertCatalogsMatch` drift guard),
   `viewSpecSchemaFor(catalog)` builds the ViewSpec zod schema per manifest.
   Tier<2 manifest → group-only catalog → any real spec falls back to default.
+- [x] **E5.5 (P1, done 2026-07-08)** — hubspot-tier-up — HubSpot manifest
+  Tier 0 → Tier 2. (a) HubSpot `fieldCatalog` keeps all connector-requested
+  properties filterable and exposes only ViewSpec-supported neutral group/sort
+  axes; (b) HubSpot taxonomy ships as manifest config:
+  stalled_deal / overdue_task / unanswered_ticket / fyi, with rules-before-LLM
+  for status/date cases; (c) manifest bump activates the E4 write executors
+  already in code (`hubspotCodeBinding` resolves M300; clears the M400/M401 tier
+  gates). Tier 3 waits on seeded E8 question-tree content; A0 validates and
+  tunes it after the MVP loop exists.
 - [x] **E6 (P2, done 2026-07-05)** — eval — Frozen HubSpot corpus + CI gate
   mirroring the Gmail eval harness; measure classification quality per vendor,
   not globally. **Shipped:** `eval/hubspot.corpus.seed.jsonl`,
@@ -163,14 +178,30 @@ Each connector is a package that registers one manifest with the engine core:
   / M4xx tier-gating), `integrity.ts` (`checkIntegrity` + `checkTiers` +
   `checkCodeSeam`), `load.ts` (`loadManifest`, `$comment` doc-key stripping),
   `check-cli.ts`. Two annotated example manifests: `examples/gmail.manifest.json`
-  (Tier 3, all sections) and `examples/hubspot.manifest.json` (Tier 0, matches
+  (Tier 3, all sections) and `examples/hubspot.manifest.json` (Tier 2 after
   the spike). The JSON↔code seam binds the HubSpot manifest to the connector's
   `PROPERTIES`/`LAST_MODIFIED_PROP` via `connectors/hubspot/manifest-binding.ts`
   (`hubspotCodeBinding`) — drift between `types.ts` and the manifest now fails
   M310/M311/M312. 23 tests; `npm run manifest:check` green.
-- [x] **E8 (P1, scaffold done 2026-07-05)** — elicit-skeleton — real
-  question-tree content remains gated on the 5 manual FDE interview sessions,
-  but the compile/persist/renderer plumbing now exists against a stub tree.
+- [ ] **A0 (P1, POST-MVP VALIDATION, NEW id 2026-07-06 — content unchanged from
+  product.md's Assignment)** — five manual FDE interview sessions: write the 10
+  questions, run them on yourself (HubSpot sandbox + Gmail) and on ONE other
+  tool-user, sketch the implied apps, record reactions verbatim. Output =
+  question-tree v1 + first demand datapoint. No code; an afternoon. **Founder
+  scope cut (2026-07-08):** A0 no longer gates the MVP; v0.2 ships with a seeded
+  question tree and A0 validates/refines demand after the loop exists.
+  Operating doc: [a0-fde-sessions.md](a0-fde-sessions.md).
+- [x] **T-S (P1, done 2026-07-08)** — background sync worker — sync is now a
+  real component before E8 choreography needs it. **Shipped:** sync-at-connect,
+  `/api/sync/status` progress, single-flight guard, restart-aware status,
+  periodic full-pull reconcile hook, and paginated app reads.
+- [ ] **E8-pre (P1)** — A2UI evaluation spike before building the multi-view
+  app shell: adopt/wrap/reject with reasons, recorded here; record the
+  agent-facing-surface decision (product.md) alongside. Timeboxed <1 day.
+- [x] **E8 (P1, scaffold done 2026-07-05)** — elicit-skeleton — seeded
+  question-tree content can now drive the MVP without waiting on A0; A0 later
+  validates and revises the tree with real sessions. The compile/persist/renderer
+  plumbing exists against a stub tree.
   **Shipped:** `src/elicit/` question tree + sessions + local persistence,
   `src/appspec/` versioned AppSpec + per-view validation, deterministic
   answer→app compile, and the HubSpot generated-app shell in `src/ui/`.
@@ -183,13 +214,50 @@ Each connector is a package that registers one manifest with the engine core:
   field matches on ≥90% (currently 100% on the stub tree).
 
 Sequencing against the Gmail plan: T9 (trust UI) and T10 (CASA/OAuth
-verification) continue in parallel and are unaffected. E1 can start now; E2–E5
-land only with the Gmail CI gate green. E8 depends on E2+E5 (neutral spine +
-field catalog); E9/E10 follow E8. The product.md **v0 bar** (read-only HubSpot
-app from the interview; writes demoed on Gmail via T7) — canonical sequence
-per eng review 2026-07-02: **E1 → E2+E5 → E8, plus E3 taxonomy config on
-HubSpot objects** (the enrichment IS the demo hero). Combined ~CC 3-5 wks.
-"Reachable on E1+E8" alone was drift; product.md is canonical.
+verification) continue in parallel and are unaffected. ~~E1 can start now;
+E2–E5 land only with the Gmail CI gate green~~ (done — gate stayed green).
+E8 depends on E2+E5 (both done), E5.5, and the sync worker; A0 is now
+post-MVP validation, not a gate. E9/E10 follow E8. The product.md **v0 bar**
+(read-only HubSpot app from the interview; writes demoed on Gmail via T7) —
+updated founder sequence as of 2026-07-08: **E5.5 ∥ T-S → E6 → E8-pre → seeded
+E8 → E9 → E10 → A0 validation**. E5.5 carries the "E3 taxonomy config on
+HubSpot objects" clause — the enrichment IS the demo hero.
+
+## v0.2 status (updated 2026-07-08)
+
+v0.1.x was the engine refactor; it is complete. **v0.2 has one job: close the
+interview→app loop on user #0** — the product.md v0 bar. Main already carries
+the E6/E8/E9/E10 scaffold; this branch adds the missing E5.5/T-S work and moves
+A0 after the MVP loop.
+
+| Status | Task | Notes |
+|---|---|---|
+| Done | **E5.5** — HubSpot fieldCatalog + taxonomy, manifest → Tier 2 | Demo hero. Rules-first classification; activates the E4 executors already in code. |
+| Done | **T-S** — background sync worker + reconcile + pagination | Pre-req for E8's sync-at-connect / reveal gating. |
+| Done | **E6** — HubSpot eval corpus + CI gate | Per-vendor eval path and HubSpot CI gate are in main. Real-model prompt-contract coverage remains an E6 follow-up. |
+| Todo | **E8-pre** — A2UI verdict | <1 day; shell design finalizes only after this. |
+| Scaffold done | **E8** — interview skeleton + appspec compile + multi-view shell + spec sheet | Starts from seeded HubSpot/Gmail question trees; A0 validates later. |
+| Scaffold done | **E9** — agent follow-ups + NL refinement overlay | Cost ceiling + degraded mode per product.md. |
+| Scaffold done | **E10** — golden-transcript eval suite | ≥90% no-fallback gate; dual-generator rule. |
+| Post-MVP | **A0** — 5 manual FDE sessions | Demand validation and question-tree tuning, not an MVP blocker. |
+
+**v0.2 exit = the v0 bar, verbatim from product.md:** connect HubSpot sandbox
+→ interview ≤10 min → working custom app with the judgment taxonomy running
+(≥1 view + ≥1 safe action; writes demoed on Gmail), zero code edits; same loop
+repeats on Gmail without engine-core changes. Due the same day the bar is hit:
+target-user #1 named + a pricing hypothesis (CEO-review deadline — undated
+"revisit later" is not allowed to survive into v0.3).
+
+Deliberately NOT in v0.2 (unchanged from the locked scope): E7 retro +
+connector-#3 go/no-go (runs after the bar, when the HubSpot number is real);
+connectors #3+; cross-vendor joins; embedded surfaces; multi-user token
+encryption. Standing queue item kept: /design-consultation (brand + DESIGN.md,
+open since 06-30) should land before E8's UI work starts — it is the only
+gstack-flagged item that blocks v0.2 quality rather than polish.
+
+Watch items carried into v0.2: post-generation edit rate (instrument in E9's
+NL bar from day one); the flip trigger on the agent-surface decision; the
+Gmail question tree is a real second authoring task inside E8, not free.
 
 ## Success criteria
 

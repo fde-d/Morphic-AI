@@ -4,9 +4,9 @@ import { HUBSPOT_WRITE_ACTIONS, registerHubSpotActions } from "./executors.js";
 import { hubspotCodeBinding } from "./manifest-binding.js";
 import { MockHubSpotWriter } from "./write-port.js";
 
-// A Tier-3 HubSpot action source, hand-built from the code's own action defs.
-// (The bundled hubspot manifest stays Tier 0 until HubSpot taxonomy/fieldCatalog
-// land — E3/E5 — so this proves the write wiring without those.)
+// A HubSpot action source, hand-built from the code's own action defs. The
+// bundled manifest declares these refs while staying Tier 2; this proves the
+// write wiring behind that seam.
 const SOURCE: ActionSource = { vendorId: "hubspot", actions: HUBSPOT_WRITE_ACTIONS };
 const NOW = new Date("2026-07-05T12:00:00Z");
 

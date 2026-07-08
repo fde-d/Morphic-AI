@@ -119,6 +119,33 @@ describe("viewSpecSchemaFor — strictness matches the old enums", () => {
       }),
     ).toThrow();
   });
+
+  it("rejects unsupported group/sort axes instead of silently dropping them", () => {
+    const other = validateManifest({
+      vendorId: "custom",
+      displayName: "Custom",
+      tier: 2,
+      auth: { strategy: "api-key" },
+      limits: { maxRequests: 10, windowMs: 1000 },
+      objectTypes: [
+        {
+          name: "row",
+          lastModifiedProp: "updatedAt",
+          fields: [
+            { name: "industry", kind: "string" },
+            { name: "updatedAt", kind: "date" },
+          ],
+        },
+      ],
+      taxonomy: {
+        labels: [{ name: "open", description: "open" }],
+        promptTemplate: "classify",
+      },
+      fieldCatalog: { filterable: ["industry"], groupable: ["industry"], sortable: ["updatedAt"] },
+    });
+
+    expect(() => fieldCatalogFromManifest(other)).toThrow(/fieldCatalog\.groupable/);
+  });
 });
 
 describe("fallback-to-default-view guarantee is preserved", () => {

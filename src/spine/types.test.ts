@@ -12,11 +12,29 @@ describe("bandFor", () => {
 });
 
 describe("isActionRequired", () => {
-  it("is true only for needs_reply and needs_action", () => {
+  it("is true for actionable Gmail and HubSpot labels", () => {
     expect(isActionRequired("needs_reply")).toBe(true);
     expect(isActionRequired("needs_action")).toBe(true);
+    expect(isActionRequired("stalled_deal")).toBe(true);
+    expect(isActionRequired("overdue_task")).toBe(true);
+    expect(isActionRequired("unanswered_ticket")).toBe(true);
     expect(isActionRequired("fyi")).toBe(false);
     expect(isActionRequired("ignore")).toBe(false);
+  });
+});
+
+describe("Classification", () => {
+  it("accepts manifest-specific action labels", () => {
+    expect(() =>
+      Classification.parse({
+        actionClass: "overdue_task",
+        actionType: null,
+        confidence: 1,
+        evidence: "overdue_task by rule",
+        dueDate: null,
+        senderImportance: "normal",
+      }),
+    ).not.toThrow();
   });
 });
 

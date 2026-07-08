@@ -9,14 +9,11 @@ import gmailManifestJson from "../manifest/examples/gmail.manifest.json" with { 
 // zero-arg, so the shipping Gmail classifier runs on a manifest-derived taxonomy
 // exactly like a second connector would, with no call-site change.
 //
-// Drift guard (eng review finding 5 / codex #1): the tool enum offered to the
-// model is built from the manifest labels, but the spine's Classification
-// .actionClass is still the fixed 4-value ActionClass enum (widening it is
-// deferred to the HubSpot-taxonomy epic). If the manifest's label set ever drifts
-// from those 4, the model could return a label Classification.parse rejects at
-// runtime, deep inside classify(). assertLabelsMatchEnum turns that into a LOUD
-// startup failure instead. One source of truth (the manifest), one invariant
-// (its labels == the compile-time enum) — lighter than E5's duplicated literal.
+// Drift guard (eng review finding 5 / codex #1): Gmail's default taxonomy still
+// needs to match the legacy Gmail ActionClass enum because the Gmail eval corpus
+// and default ViewSpec depend on that literal set. HubSpot and future connectors
+// can use manifest-specific labels because Classification.actionClass is now the
+// manifest-derived string boundary.
 //
 // The manifest is run through validateManifest (the same trust boundary
 // `npm run manifest:check` uses), not trusted as raw JSON; `$comment` doc keys
@@ -29,8 +26,8 @@ export const DEFAULT_TAXONOMY: ResolvedTaxonomy = resolveTaxonomy(GMAIL_MANIFEST
 
 assertLabelsMatchEnum(classNames(DEFAULT_TAXONOMY), ActionClass.options);
 
-// Throw at module load if the manifest's taxonomy labels are not exactly the
-// spine's ActionClass set. Order-insensitive (a manifest may list labels in any
+// Throw at module load if Gmail's manifest labels are not exactly the legacy
+// Gmail ActionClass set. Order-insensitive (a manifest may list labels in any
 // order; only the SET must match). Exported for the drift-guard test.
 export function assertLabelsMatchEnum(
   labels: readonly string[],
@@ -44,8 +41,8 @@ export function assertLabelsMatchEnum(
       `taxonomy labels drifted from the spine ActionClass enum.\n` +
         `  manifest labels : ${a.join(", ")}\n` +
         `  ActionClass enum: ${b.join(", ")}\n` +
-        `Until Classification.actionClass is manifest-derived (HubSpot-taxonomy ` +
-        `epic), a connector's taxonomy labels must equal the 4 spine classes.`,
+        `The default Gmail taxonomy must keep matching the Gmail ActionClass ` +
+        `enum used by evals and the default ViewSpec.`,
     );
   }
 }

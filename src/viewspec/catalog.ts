@@ -147,11 +147,13 @@ export function fieldCatalogFromManifest(manifest: VendorManifest): FieldCatalog
   if (fc) {
     for (const axis of fc.groupable) {
       const g = AXIS_MAP[axis]?.groupAxis;
-      if (g && !groupBy.includes(g)) groupBy.push(g);
+      if (!g) throw unsupportedAxis("groupable", axis);
+      if (!groupBy.includes(g)) groupBy.push(g);
     }
     for (const axis of fc.sortable) {
       const s = AXIS_MAP[axis]?.sortAxis;
-      if (s && !sortFields.includes(s)) sortFields.push(s);
+      if (!s) throw unsupportedAxis("sortable", axis);
+      if (!sortFields.includes(s)) sortFields.push(s);
     }
   }
 
@@ -163,4 +165,10 @@ export function fieldCatalogFromManifest(manifest: VendorManifest): FieldCatalog
     groupBy,
     sortFields,
   };
+}
+
+function unsupportedAxis(kind: "groupable" | "sortable", axis: string): Error {
+  return new Error(
+    `fieldCatalog.${kind} axis "${axis}" is not supported by the ViewSpec catalog`,
+  );
 }

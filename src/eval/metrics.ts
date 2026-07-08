@@ -1,4 +1,4 @@
-import { isActionRequired, type ActionClass } from "../spine/types.js";
+import { isActionRequired } from "../spine/types.js";
 
 // ============================================================================
 // Metrics — recall is the headline (design success criteria). We collapse the
@@ -10,8 +10,8 @@ import { isActionRequired, type ActionClass } from "../spine/types.js";
 export interface EvalCase {
   id: string;
   vendorId?: string;
-  predicted: ActionClass;
-  actual: ActionClass;
+  predicted: string;
+  actual: string;
 }
 
 export interface Metrics {

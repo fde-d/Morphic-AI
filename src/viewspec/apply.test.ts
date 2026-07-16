@@ -75,11 +75,31 @@ describe("applyViewSpec — filter", () => {
     expect(ids(vm)).toEqual(["soon"]);
   });
 
+  it("overdue keeps only dated emails before now", () => {
+    const spec: ViewSpec = { ...DEFAULT_VIEW_SPEC, filter: { overdue: true } };
+    const emails = [
+      email({ id: "past", dueDate: "2026-06-25" }),
+      email({ id: "today", dueDate: "2026-07-01" }),
+      email({ id: "future", dueDate: "2026-07-03" }),
+      email({ id: "undated", dueDate: null }),
+    ];
+    const vm = applyViewSpec(spec, emails, NOW);
+    expect(ids(vm)).toEqual(["past"]);
+  });
+
   it("hasDueDate=false keeps only undated emails", () => {
     const spec: ViewSpec = { ...DEFAULT_VIEW_SPEC, filter: { hasDueDate: false } };
     const emails = [email({ id: "dated", dueDate: "2026-07-03" }), email({ id: "no", dueDate: null })];
     const vm = applyViewSpec(spec, emails, NOW);
     expect(ids(vm)).toEqual(["no"]);
+  });
+
+  it("treats invalid persisted due dates as undated for filtering", () => {
+    const spec: ViewSpec = { ...DEFAULT_VIEW_SPEC, filter: { hasDueDate: false } };
+    const bad = email({ id: "bad", dueDate: null });
+    bad.classification.dueDate = "TBD";
+    const vm = applyViewSpec(spec, [bad, email({ id: "dated", dueDate: "2026-07-03" })], NOW);
+    expect(ids(vm)).toEqual(["bad"]);
   });
 });
 
@@ -109,6 +129,15 @@ describe("applyViewSpec — group + order", () => {
     ];
     const vm = applyViewSpec(spec, emails, NOW);
     expect(vm.groups.map((g) => g.key)).toEqual(["2026-07-02", "2026-07-10", "undated"]);
+  });
+
+  it("groups invalid persisted due dates into the undated bucket", () => {
+    const spec: ViewSpec = { ...DEFAULT_VIEW_SPEC, filter: {}, groupBy: "dueDate" };
+    const bad = email({ id: "bad", dueDate: null });
+    bad.classification.dueDate = "TBD";
+    const vm = applyViewSpec(spec, [email({ id: "dated", dueDate: "2026-07-02" }), bad], NOW);
+    expect(vm.groups.map((g) => g.key)).toEqual(["2026-07-02", "undated"]);
+    expect(vm.groups[1]?.label).toBe("No date");
   });
 });
 

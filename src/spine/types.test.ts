@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bandFor, isActionRequired, toClassifiedEmail, Classification, type GmailEmailFields } from "./types.js";
+import { bandFor, isActionRequired, isValidDueDate, toClassifiedEmail, Classification, type GmailEmailFields } from "./types.js";
 
 describe("bandFor", () => {
   it("maps confidence scores to UX bands at the documented thresholds", () => {
@@ -35,6 +35,74 @@ describe("Classification", () => {
         senderImportance: "normal",
       }),
     ).not.toThrow();
+  });
+});
+
+describe("Classification dueDate", () => {
+  it("accepts null, ISO dates, and ISO date-times", () => {
+    expect(isValidDueDate("2026-07-03")).toBe(true);
+    expect(isValidDueDate("2026-07-03T10:30:00Z")).toBe(true);
+    expect(() =>
+      Classification.parse({
+        actionClass: "needs_action",
+        actionType: "deadline",
+        confidence: 0.8,
+        evidence: "due Friday",
+        dueDate: "2026-07-03",
+        senderImportance: "normal",
+      }),
+    ).not.toThrow();
+    expect(() =>
+      Classification.parse({
+        actionClass: "needs_action",
+        actionType: "deadline",
+        confidence: 0.8,
+        evidence: "no date",
+        dueDate: null,
+        senderImportance: "normal",
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects empty, vague, and impossible due dates", () => {
+    expect(isValidDueDate("")).toBe(false);
+    expect(isValidDueDate("TBD")).toBe(false);
+    expect(isValidDueDate("2026-02-31")).toBe(false);
+    expect(() =>
+      Classification.parse({
+        actionClass: "needs_action",
+        actionType: "deadline",
+        confidence: 0.8,
+        evidence: "date unknown",
+        dueDate: "TBD",
+        senderImportance: "normal",
+      }),
+    ).toThrow(/dueDate/);
+  });
+});
+
+describe("Classification evidence", () => {
+  it("requires a non-empty trust quote and trims surrounding whitespace", () => {
+    const parsed = Classification.parse({
+      actionClass: "needs_reply",
+      actionType: "reply",
+      confidence: 0.8,
+      evidence: "  please reply by Friday  ",
+      dueDate: null,
+      senderImportance: "normal",
+    });
+
+    expect(parsed.evidence).toBe("please reply by Friday");
+    expect(() =>
+      Classification.parse({
+        actionClass: "needs_reply",
+        actionType: "reply",
+        confidence: 0.8,
+        evidence: "   ",
+        dueDate: null,
+        senderImportance: "normal",
+      }),
+    ).toThrow(/evidence/);
   });
 });
 

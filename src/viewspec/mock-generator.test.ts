@@ -17,9 +17,17 @@ describe("MockGenerator", () => {
     expect(spec!.sort).toEqual({ field: "dueDate", direction: "asc" });
   });
 
-  it("sorts by due date when only a deadline keyword matches (no layout keyword)", async () => {
+  it("maps overdue to a past-due filter", async () => {
     const spec = await gen.generate("what's overdue");
     expect(spec!.filter.hasDueDate).toBe(true);
+    expect(spec!.filter.overdue).toBe(true);
+    expect(spec!.sort).toEqual({ field: "dueDate", direction: "asc" });
+  });
+
+  it("sorts by due date when only a deadline keyword matches (no layout keyword)", async () => {
+    const spec = await gen.generate("what's due");
+    expect(spec!.filter.hasDueDate).toBe(true);
+    expect(spec!.filter.overdue).toBeUndefined();
     expect(spec!.sort).toEqual({ field: "dueDate", direction: "asc" });
   });
 
@@ -58,6 +66,10 @@ describe("MockGenerator", () => {
 
   it("returns null when nothing matches", async () => {
     expect(await gen.generate("what is the meaning of life")).toBeNull();
+  });
+
+  it("does not treat words ending in due as deadline requests", async () => {
+    expect(await gen.generate("show me fondue recipes")).toBeNull();
   });
 
   it("always returns a schema-valid spec", async () => {

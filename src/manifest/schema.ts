@@ -75,17 +75,13 @@ export const ObjectTypeDef = z.object({
 });
 export type ObjectTypeDef = z.infer<typeof ObjectTypeDef>;
 
-export const AuthStrategy = z.enum(["oauth2", "private-app-token", "api-key"]);
+export const AuthStrategy = z.enum(["none", "composio"]);
 export type AuthStrategy = z.infer<typeof AuthStrategy>;
 
 export const AuthDef = z.object({
   strategy: AuthStrategy,
   scopes: z.array(z.string()).default([]),
-  // oauth2 only; integrity.ts teaches that these are required when strategy
-  // is oauth2 and meaningless otherwise.
-  authUrl: z.string().url().optional(),
-  tokenUrl: z.string().url().optional(),
-});
+}).strict();
 export type AuthDef = z.infer<typeof AuthDef>;
 
 // Rate-limit budget → drives the engine backoff (spike finding 5). HubSpot

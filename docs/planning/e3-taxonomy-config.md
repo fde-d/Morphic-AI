@@ -49,6 +49,8 @@ label set and domain framing.
 4. **`Classification.actionClass` stays the 4-value Gmail enum in E3.** Widening
    it to manifest-derived labels (needed before HubSpot labels like
    `overdue_task` can parse) is deferred to the HubSpot-taxonomy epic.
+   **Resolved in E6 (2026-07-08):** the spine now stores manifest-defined labels
+   while Gmail keeps a separate ActionClass/UI drift guard.
 
 5. **Drift guard = direct assertion against `ActionClass.options`** (lighter than
    E5's duplicated literal). `default-taxonomy.ts` resolves Gmail taxonomy
@@ -141,11 +143,12 @@ failure, or falls through to the existing LLM path.
 ## NOT in scope
 
 - **Widening `Classification.actionClass`** to manifest-derived labels — deferred
-  to the HubSpot-taxonomy epic (Decision 4).
+  to the HubSpot-taxonomy epic (Decision 4). Resolved in E6.
 - **Rule conflict / unreachable-rule detection** (codex #4) — first-match-wins
   with documented precedence is minimal-correct; validation warnings are a
   manifest-integrity follow-up. → TODO.
 - **HubSpot taxonomy** — HubSpot manifest is Tier 0 (no taxonomy) until its epic.
+  Resolved in E6: HubSpot is now Tier 1 with rules + corpus gate.
 - **Per-vendor CI eval gate** — E6 owns the frozen corpus + CI wiring; E3 only
   adds the precision floor to the existing Gmail run.
 
@@ -197,7 +200,7 @@ Synthesized from this review's findings. Checkbox as you ship.
 Order: land T1 first (unblocks A + B), then run Lane A serially with C in
 parallel. Merge, then the eval + prompt-snapshot verification pass.
 
-## GSTACK REVIEW REPORT
+## REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |
 |--------|---------|-----|------|--------|----------|

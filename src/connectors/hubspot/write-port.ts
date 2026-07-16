@@ -1,8 +1,6 @@
-// Port over the HubSpot CRM v3 write surface (fde-engine.md E4), mirroring the
-// read-side HubSpotApi (port.ts): the real client is a logic-free HTTP adapter,
-// the executors depend only on this interface, so they unit-test against a fake
-// with no credentials and no live mutations (the MockWriter pattern from the
-// Gmail write path). Safe-writes only — no destructive actions exist in v1.
+// Offline HubSpot-shaped write port retained for safe-action regression tests.
+// No runtime client implements it and tests use fakes only. Future live writes
+// must run through a Composio-managed session and the MVP safety gates.
 
 export interface CreateTaskInput {
   subject: string;

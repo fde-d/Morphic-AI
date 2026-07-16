@@ -18,6 +18,12 @@ const VALID_INPUT = {
   sort: { field: "dueDate", direction: "asc" },
 };
 
+const OVERDUE_INPUT = {
+  ...VALID_INPUT,
+  title: "Overdue",
+  filter: { hasDueDate: true, overdue: true },
+};
+
 // A fake Anthropic client that returns a canned tool_use block (or throws).
 function fakeClient(result: { input?: unknown; noToolUse?: boolean; error?: Error }): Anthropic {
   return {
@@ -76,6 +82,12 @@ describe("ClaudeGenerator", () => {
     const spec = await gen.generate("deadlines this week as a calendar");
     expect(spec).not.toBeNull();
     expect(spec!.layout).toBe("calendar");
+  });
+
+  it("keeps the overdue filter from a valid tool result", async () => {
+    const gen = new ClaudeGenerator({ client: fakeClient({ input: OVERDUE_INPUT }), fallback });
+    const spec = await gen.generate("what's overdue");
+    expect(spec?.filter.overdue).toBe(true);
   });
 
   it("falls back when the tool input is not an object", async () => {

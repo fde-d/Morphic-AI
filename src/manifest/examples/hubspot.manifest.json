@@ -1,23 +1,17 @@
 {
-  "$comment": "Connector #2, HubSpot — Tier 2. E1 shipped the read path; E5.5 adds the HubSpot judgment taxonomy plus planner field catalog while keeping the JSON↔code seam against PROPERTIES + LAST_MODIFIED_PROP in src/connectors/hubspot/types.ts. Safe-write action refs from E4 are declared so hubspotCodeBinding proves the executors exist; the seeded E8 question tree is the remaining Tier-3 app-loop step, with A0 moved to post-MVP validation.",
+  "$comment": "Offline HubSpot-shaped Tier 2 regression contract. Real HubSpot access and credential storage are Composio-managed. This manifest preserves the generalized taxonomy, planner field catalog, and JSON-to-code drift checks without implementing a direct vendor connection.",
   "vendorId": "hubspot",
   "displayName": "HubSpot",
   "tier": 2,
 
   "auth": {
-    "$comment": "Spike used a single-tenant private-app Bearer token; multi-tenant OAuth is deferred (client.ts). private-app-token needs no authUrl/tokenUrl.",
-    "strategy": "private-app-token",
-    "scopes": [
-      "crm.objects.contacts.read",
-      "crm.objects.companies.read",
-      "crm.objects.deals.read",
-      "crm.objects.tickets.read",
-      "crm.objects.tasks.read"
-    ]
+    "$comment": "Morphic delegates authentication and credential storage to Composio.",
+    "strategy": "composio",
+    "scopes": ["managed-by-composio"]
   },
 
   "limits": {
-    "$comment": "HubSpot private apps: 190 requests / 10s burst (errors.ts). Drives the shared engine backoff (spike finding 5).",
+    "$comment": "The bounded request budget remains regression metadata for normalized CRM reads.",
     "maxRequests": 190,
     "windowMs": 10000
   },
@@ -114,6 +108,7 @@
       { "label": "stalled_deal", "when": { "field": "dealstage", "op": "equals", "value": "stalled" } },
       { "label": "stalled_deal", "when": { "field": "closedate", "op": "before", "value": "now" } },
       { "label": "overdue_task", "when": { "field": "hs_timestamp", "op": "before", "value": "now" } },
+      { "label": "unanswered_ticket", "when": { "field": "hs_pipeline_stage", "op": "notEquals", "value": "CLOSED" } },
       { "label": "unanswered_ticket", "when": { "field": "hs_pipeline_stage", "op": "equals", "value": "waiting_on_us" } },
       { "label": "unanswered_ticket", "when": { "field": "hs_pipeline_stage", "op": "equals", "value": "new" } }
     ],
@@ -172,7 +167,7 @@
 
   "actions": [
     {
-      "$comment": "Safe-write executor refs from E4. The manifest stays Tier 2 because the seeded E8 question tree is still needed for the full Tier-3 app loop; A0 now validates and tunes that loop after the MVP exists. M300 proves each declared HubSpot write has code behind it.",
+      "$comment": "Offline safe-write regression definitions only. No native HubSpot runtime client implements these actions; future live execution must use a Composio-managed session and the MVP safety gates.",
       "name": "create-task",
       "safety": "safe-write",
       "target": "tasks",

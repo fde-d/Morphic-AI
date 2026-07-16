@@ -1,36 +1,34 @@
-import { isActionRequired } from "../spine/types.js";
+import { POSITIVE_CLASSES, isActionRequired, type ClassificationLabel } from "../spine/types.js";
 
-// ============================================================================
-// Metrics — recall is the headline (design success criteria). We collapse the
-// 4-class problem to the binary that matters: "action required" (needs_reply /
-// needs_action) vs "not". A false NEGATIVE here is the 20%-grade miss, so recall
-// is the gate; precision is reported but advisory.
-// ============================================================================
-
+// Recall is the release gate. The default positive set covers the known
+// action-required labels, while a vendor eval may provide a manifest-derived
+// set for an independent taxonomy.
 export interface EvalCase {
   id: string;
   vendorId?: string;
-  predicted: string;
-  actual: string;
+  predicted: ClassificationLabel;
+  actual: ClassificationLabel;
 }
 
 export interface Metrics {
   total: number;
-  // Binary "action required" confusion.
   truePositive: number;
   falsePositive: number;
   trueNegative: number;
   falseNegative: number;
-  recall: number; // TP / (TP + FN) — the gate
-  precision: number; // TP / (TP + FP)
+  recall: number;
+  precision: number;
   f1: number;
-  // Exact 4-class agreement, for visibility.
   classAccuracy: number;
-  // The misses that matter most: action emails the model called not-action.
   falseNegatives: EvalCase[];
 }
 
-export function computeMetrics(cases: EvalCase[]): Metrics {
+export interface MetricsOptions {
+  positiveLabels?: ReadonlySet<string>;
+}
+
+export function computeMetrics(cases: EvalCase[], opts: MetricsOptions = {}): Metrics {
+  const positiveLabels = opts.positiveLabels ?? POSITIVE_CLASSES;
   let tp = 0;
   let fp = 0;
   let tn = 0;
@@ -40,8 +38,8 @@ export function computeMetrics(cases: EvalCase[]): Metrics {
 
   for (const c of cases) {
     if (c.predicted === c.actual) exact++;
-    const predPos = isActionRequired(c.predicted);
-    const actualPos = isActionRequired(c.actual);
+    const predPos = isActionRequired(c.predicted, positiveLabels);
+    const actualPos = isActionRequired(c.actual, positiveLabels);
     if (predPos && actualPos) tp++;
     else if (predPos && !actualPos) fp++;
     else if (!predPos && !actualPos) tn++;
@@ -69,7 +67,6 @@ export function computeMetrics(cases: EvalCase[]): Metrics {
   };
 }
 
-// 0/0 = 1 (vacuously perfect) so an empty positive set doesn't read as a failure.
 function safeDiv(num: number, den: number): number {
   return den === 0 ? 1 : num / den;
 }

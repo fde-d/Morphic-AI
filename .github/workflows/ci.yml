@@ -1,9 +1,8 @@
 # The build gate the design doc requires: unit tests + the classifier recall
-# gate on every push/PR. The eval here runs the keyless heuristic baseline
-# against the frozen corpus (no API key in CI); the real Claude classifier is
-# evaluated locally via `npm run eval`. If the heuristic ever drops below the
-# gate on the frozen corpus, something structural broke (prefilter, metrics,
-# corpus loader) — that's the regression this catches.
+# gate on every push/PR. The evals here run keyless baselines against frozen
+# corpora (no API key in CI); the real Claude classifier is evaluated locally
+# via `npm run eval`. If a keyless gate drops below threshold, something
+# structural broke (prefilter/rules, metrics, corpus loaders).
 name: CI
 
 on:
@@ -16,17 +15,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Connector PR guardrail
+        if: github.event_name == 'pull_request'
+        run: npm run connector:guard -- --base origin/${{ github.base_ref }} --head HEAD
       - run: npm run typecheck
       - run: npm test
+      - run: npm run manifest:schema-doc:check
+      - run: npm run manifest:check
+      - run: npm run corpus:check
       - run: npm run build
-      - name: Recall gate (heuristic baseline vs frozen corpus)
+      - name: Gmail recall gate (heuristic baseline vs frozen corpus)
         run: npm run eval:mock
-      - name: HubSpot recall gate (heuristic baseline vs frozen corpus)
+      - name: HubSpot recall gate (manifest rules vs frozen corpus)
         run: npm run eval:hubspot:mock
       - name: Elicit golden app-spec gate
         run: npm run eval:elicit

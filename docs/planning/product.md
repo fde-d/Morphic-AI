@@ -1,20 +1,23 @@
-<!-- /autoplan restore point: ~/.gstack/projects/fde-d-MVP/main-autoplan-restore-20260702-144104.md -->
 # Product: Morphic — the AI Forward-Deployed Engineer
 
 Status: ACTIVE — this is the product definition. Approved by founder 2026-07-02
-(design doc: `~/.gstack/projects/fde-d-MVP/manav-main-design-20260702-113501.md`,
-adversarial-reviewed, 10 issues fixed).
+(adversarial-reviewed, 10 issues fixed).
 **Progress note (2026-07-08):** engine tasks E1, E-M, E2–E5 shipped
 (v0.1.2.0–v0.1.6.0); server hardening (P1) shipped; the real-model CI eval
-gate did NOT ship with E3 and is now folded into E6. Founder scope cut:
-manual FDE sessions (A0) move after the MVP. The next-version plan
-(v0.2: E5.5 ∥ T-S → E6 → E8-pre → seeded E8 → E9 → E10 → A0 validation)
-lives in [fde-engine.md](fde-engine.md) § "Next version — v0.2", written
-without a gstack review cycle; the review reports below stay as the 2026-07-02
-record.
-Supersedes the product framing in [design.md](design.md) only — the 06-30
-locked architecture and T-tasks stand; design.md is now the plan for
-**instance #1** (the Gmail inbox).
+gate moved into E6. The seeded E8–E10 elicitation/AppSpec scaffold and T-S
+background-sync work remain shipped capabilities; manual FDE sessions (A0)
+remain post-MVP validation.
+
+**Current MVP architecture override (founder, updated 2026-07-16):** the MVP
+core is connector-agnostic, and Composio is the sole supported authentication
+and transport layer for real apps. Direct vendor auth/API adapters are removed.
+[mvp-architecture.md](mvp-architecture.md) is the source of truth for current
+scope, proof bars, and sequencing. Earlier vendor-specific sequencing is
+retained only as implementation history and is superseded.
+
+Supersedes the product framing in [design.md](design.md). That document and its
+Gmail T-tasks remain historical reference material; this override governs live
+connection architecture and current MVP sequencing.
 
 ## What Morphic is
 
@@ -29,8 +32,9 @@ engine interviews you the way a human FDE would (or takes a freeform request) �
 it assembles your custom app over that vendor's data and actions, on the spot.
 Per-user software, no engineer.
 
-The malleable Gmail inbox (design.md, T1-T8 shipped) is instance #1 of this —
-the first app the engine could have built. The engine is the product.
+Existing Gmail and HubSpot domain work demonstrates reusable engine
+capabilities, not a supported connection model. The engine is the product; all
+live account access runs through Composio.
 
 ## Premises (agreed 2026-07-02)
 
@@ -39,8 +43,9 @@ the first app the engine could have built. The engine is the product.
    existing spine/planner/renderer.
 3. **Generated apps stay bounded.** Composed from schema-validated app-specs +
    registered safe actions per vendor manifest. No arbitrary code-gen in v1.
-4. **Nothing built is thrown away.** T1-T8 = connector #1; HubSpot = connector
-   #2 ([fde-engine.md](fde-engine.md) E1 spike).
+4. **Keep reusable evidence, not duplicate connection stacks.** Existing domain
+   manifests and corpora may remain regression assets, while direct vendor
+   authentication/API adapters are replaced by the Composio boundary.
 5. **Demand + target user: deliberately unvalidated.** Founder conviction + YC
    RFS thesis; founder is user #0 (dogfood). Accepted risk, logged — not
    evidence. The Assignment below smuggles the cheapest validation into work
@@ -288,6 +293,10 @@ Run the FDE interview manually, twice:
 Costs an afternoon, no code, produces the first real demand datapoint and the
 post-MVP question-tree revision.
 
+Runnable artifact: [fde-interview-kit.md](fde-interview-kit.md) contains the
+10-question script, five-session evidence checklist, capture template, and
+manual question-tree draft. Fill that before starting E8 code.
+
 ---
 
 # CEO review additions (autoplan, 2026-07-02)
@@ -305,8 +314,10 @@ post-MVP question-tree revision.
 
 ## Accepted scope (SELECTIVE EXPANSION cherry-picks, auto-decided P2/P4)
 
-- **E8-pre:** A2UI evaluation spike before building the multi-view app shell —
-  adopt/wrap/reject with reasons. Don't hand-roll what a standard covers.
+- **E8-pre (done 2026-07-08):** A2UI evaluation spike before building the
+  multi-view app shell — [verdict](e8-pre-a2ui-verdict.md): wrap the idea, do
+  not adopt the runtime for v0. Build local AppSpec/ViewSpec shell now, keep the
+  boundary A2UI/AG-UI-shaped for a later adapter.
 - **E8+:** interview "spec sheet" — render the stored per-step answers as the
   FDE's understanding of the user; shareable; powers the app-reveal moment.
 
@@ -574,8 +585,9 @@ Framework: vitest (existing convention, `*.test.ts` + `src/ui/test-setup.ts`).
   LLM budget, deal mutations. Fix: bind `127.0.0.1`, CORS = Vite dev origin,
   local bearer token even single-user, unauthenticated-access tests.
 - **Real-model eval gate (CRITICAL for plan logic, conf 10 — `.github/workflows/
-  ci.yml`):** CI runs `eval:mock` only; the Claude classifier path (prompt, tool
-  schema) is never gated. E3 moves taxonomy prompts into manifests — exactly
+  ci.yml`):** CI runs keyless Gmail/HubSpot gates (`eval:mock`,
+  `eval:hubspot:mock`); the Claude classifier path (prompt, tool schema) is
+  still not gated. E3 moves taxonomy prompts into manifests — exactly
   what the gate can't see. Fix: budgeted real-model eval (nightly or label-gated
   on PRs touching classify/ or manifests) + prompt-contract snapshot tests
   (rendered prompt + tool schema per manifest). E3 merge blocks on this. Same
@@ -611,8 +623,8 @@ Framework: vitest (existing convention, `*.test.ts` + `src/ui/test-setup.ts`).
 - **Atomic persistence:** temp-file + rename, debounced saves, `.bak` of last
   good snapshot, fail-loud on corruption — spine, sessions, app-specs. Raw
   answers append-only JSONL (makes the SessionCorrupt rescue true).
-- **API pagination:** GET /api/emails returns the whole spine today; paginate
-  the app's own read path alongside the vendor pull.
+- **API pagination:** paginate the connector-neutral workspace read path once
+  managed source pages exceed the current bounded MVP limits.
 - **Skeleton-mode authoring constraint (E8 acceptance rule):** every skeleton
   question declares a deterministic answer→spec mapping compilable with ZERO
   LLM calls; CI compiles the full tree mock-only. Otherwise degraded mode
@@ -1023,7 +1035,7 @@ fde-engine.md E-M / E7):
 | 39 | Gate | UC3 KEPT by founder: engine-first positioning; workflow framing stays an example | Founder | — | platform conviction over narrower story; both models advised workflow-first | workflow-first story |
 | 40 | Gate | Taste accepted: monetization deadline = v0-day; /design-consultation queued before E8 UI | Founder | — | as recommended | buyer-now / no-consult |
 
-## GSTACK REVIEW REPORT
+## REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |
 |--------|---------|-----|------|--------|----------|
@@ -1035,6 +1047,7 @@ fde-engine.md E-M / E7):
 
 - **CODEX:** ran in all four phases (embedded-content prompts after sandbox failures); sharpest contributions: workflow-first 10x reframe, manifest overload, write-action hardening, progressive manifest levels.
 - **CROSS-MODEL:** both models independently caught the v0-path contradiction and reclassified the validation CLI; 3 direction challenges reached the founder gate — UC1 flipped (E8 hard-gated on 5 manual FDE sessions), UC2 kept (parallel tracks, founder bet), UC3 kept (engine-first story, founder bet).
-- **VERDICT:** CEO + ENG + DESIGN + DX CLEARED — plan locked 2026-07-02 at the /autoplan final gate; ready to implement. Build order: T-E1 server hardening → E1 spike (with build-vs-adopt verdict) + 5 validation sessions (E8 gate) → E-M manifest → E2-E5 → E8-E10. 34 aggregated tasks (14 P1) in `~/.gstack/projects/fde-d-MVP/tasks-*-review-*.jsonl`.
+- **VERDICT:** CEO + ENG + DESIGN + DX CLEARED — plan locked 2026-07-02 at the final gate; ready to implement. Build order: T-E1 server hardening → E1 spike (with build-vs-adopt verdict) + 5 validation sessions (E8 gate) → E-M manifest → E2-E5 → E8-E10. 34 aggregated tasks (14 P1).
 
-NO UNRESOLVED DECISIONS
+Current open MVP decisions are tracked in
+[mvp-architecture.md](mvp-architecture.md).

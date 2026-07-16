@@ -70,17 +70,6 @@ export function checkIntegrity(m: VendorManifest): ManifestError[] {
     }
   }
 
-  // ---- auth ---------------------------------------------------------------
-  if (m.auth.strategy === "oauth2" && (!m.auth.authUrl || !m.auth.tokenUrl)) {
-    errs.push(
-      new ManifestError(
-        "M122",
-        `oauth2 auth requires both authUrl and tokenUrl. Without them the engine cannot run the OAuth flow.`,
-        `auth`,
-      ),
-    );
-  }
-
   // ---- associations -------------------------------------------------------
   for (const [i, a] of m.associations.entries()) {
     if (!objectNames.has(a.from)) {

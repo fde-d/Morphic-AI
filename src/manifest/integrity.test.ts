@@ -11,7 +11,7 @@ function base() {
     vendorId: "v",
     displayName: "V",
     tier: 0,
-    auth: { strategy: "private-app-token" },
+    auth: { strategy: "composio" },
     limits: { maxRequests: 10, windowMs: 1000 },
     objectTypes: [
       {
@@ -56,12 +56,6 @@ describe("checkIntegrity", () => {
     const m = base();
     m.objectTypes[0]!.fields.push({ name: "title", kind: "string" });
     expect(codes(m)).toContain("M121");
-  });
-
-  it("M122 when oauth2 auth omits its URLs", () => {
-    const m = base();
-    m.auth = { strategy: "oauth2", scopes: [] };
-    expect(codes(m)).toContain("M122");
   });
 
   it("M100 when an association targets an undeclared object", () => {

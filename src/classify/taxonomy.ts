@@ -141,12 +141,17 @@ export function ruleVerdict(rule: EnrichRule, item: Item): Classification {
   });
 }
 
+export interface RuleContext {
+  now?: Date;
+}
+
 // Run the rules over an item; return the first match's verdict, else null.
 export function applyRules(
   rules: readonly EnrichRule[],
   item: Item,
-  now: Date = new Date(),
+  ctx: RuleContext | Date = {},
 ): Classification | null {
+  const now = ctx instanceof Date ? ctx : (ctx.now ?? new Date());
   for (const rule of rules) {
     if (ruleMatches(rule, item, now)) return ruleVerdict(rule, item);
   }
@@ -155,16 +160,16 @@ export function applyRules(
 
 function ruleMatches(rule: EnrichRule, item: Item, now: Date): boolean {
   const v = fieldValue(item, rule.when.field);
-  const target = rule.when.value;
+  const target = resolveRuleValue(rule.when.value, now);
   switch (rule.when.op) {
     case "equals":
       return v !== undefined && v === target;
     case "notEquals":
       return v !== undefined && v !== target;
     case "before":
-      return dateCompare(v, target, now) === "before";
+      return dateCompare(v, target) === "before";
     case "after":
-      return dateCompare(v, target, now) === "after";
+      return dateCompare(v, target) === "after";
     case "isEmpty":
       return v === undefined || v === "";
     case "isNotEmpty":
@@ -172,6 +177,11 @@ function ruleMatches(rule: EnrichRule, item: Item, now: Date): boolean {
     default:
       return false;
   }
+}
+
+function resolveRuleValue(value: string | undefined, now: Date): string | undefined {
+  if (value !== "now" && value !== "{{now}}") return value;
+  return now.toISOString();
 }
 
 // Read a scalar field off an Item: neutral slot first (title/status/dueDate/…),
@@ -197,18 +207,14 @@ function asScalar(v: unknown): string | undefined {
 
 type DateOrder = "before" | "after" | "equal" | "incomparable";
 
-function dateCompare(a: string | undefined, b: string | undefined, now: Date): DateOrder {
+function dateCompare(a: string | undefined, b: string | undefined): DateOrder {
   if (a === undefined || b === undefined) return "incomparable";
-  const ta = parseRuleDate(a, now);
-  const tb = parseRuleDate(b, now);
+  const ta = Date.parse(a);
+  const tb = Date.parse(b);
   if (Number.isNaN(ta) || Number.isNaN(tb)) return "incomparable";
   if (ta < tb) return "before";
   if (ta > tb) return "after";
   return "equal";
-}
-
-function parseRuleDate(value: string, now: Date): number {
-  return value === "now" ? now.getTime() : Date.parse(value);
 }
 
 // Re-exported so callers can build the tool enum against the spine's canonical

@@ -24,7 +24,6 @@ export type ManifestErrorCode =
   | "M111" // value op missing `value`, or presence op carrying one
   | "M120" // duplicate object-type name
   | "M121" // duplicate field name within an object
-  | "M122" // oauth2 auth missing authUrl/tokenUrl (or non-oauth carrying them)
   // M2xx taxonomy
   | "M200" // rule references an undeclared field
   | "M201" // rule references an undeclared label

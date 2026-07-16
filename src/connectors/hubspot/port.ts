@@ -1,9 +1,8 @@
 import type { HubSpotObjectType, HubSpotPage } from "./types.js";
 
-// Port over the HubSpot CRM v3 API, mirroring the GmailApi port pattern
-// (src/ingest/gmail/port.ts): the real client is a logic-free adapter, all
-// sync strategy lives in HubSpotIngest against this interface, so tests run
-// with a fake and no credentials.
+// Offline HubSpot-shaped read port retained for normalization and sync-strategy
+// regression tests. No runtime client implements this interface; real HubSpot
+// access is Composio-managed.
 
 export interface HubSpotApi {
   // GET /crm/v3/objects/{type} — one page of records (full pull).

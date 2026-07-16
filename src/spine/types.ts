@@ -33,11 +33,38 @@ export const GMAIL_ACTION_CLASS_VALUES = [
 ] as const;
 export const ActionClass = z.enum(GMAIL_ACTION_CLASS_VALUES);
 export type ActionClass = z.infer<typeof ActionClass>;
+export type ClassificationLabel = string;
 
 // Finer-grained kind of action. "needs_action" is not one thing (design doc /
 // codex): a deadline is not a form is not an RSVP.
 export const ActionType = z.enum(["reply", "deadline", "form", "rsvp", "other"]).nullable();
 export type ActionType = z.infer<typeof ActionType>;
+
+const ISO_DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/;
+
+export function isValidDueDate(value: string): boolean {
+  const m = ISO_DATE_PREFIX.exec(value);
+  if (!m) return false;
+
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const normalized = new Date(Date.UTC(year, month - 1, day));
+  if (
+    normalized.getUTCFullYear() !== year ||
+    normalized.getUTCMonth() !== month - 1 ||
+    normalized.getUTCDate() !== day
+  ) {
+    return false;
+  }
+
+  return !Number.isNaN(Date.parse(value));
+}
+
+const DueDate = z
+  .string()
+  .refine(isValidDueDate, "dueDate must be an ISO date (YYYY-MM-DD) or ISO date-time")
+  .nullable();
 
 // Sender relationship — audience-adaptive (design decision 6). The label set is
 // swapped per audience (students: professor/registrar/ta; pros: boss/client/...),
@@ -54,10 +81,13 @@ export const POSITIVE_CLASSES: ReadonlySet<string> = new Set<string>([
 ]);
 
 // Is this item one the user actually owes action on? Classification labels are
-// now manifest-derived (HubSpot adds stalled_deal/overdue_task/unanswered_ticket),
-// so this accepts any label string while preserving Gmail's positive classes.
-export function isActionRequired(cls: string): boolean {
-  return POSITIVE_CLASSES.has(cls);
+// manifest-derived, so callers may pass the active manifest's positive set.
+// The default keeps the known Gmail and HubSpot regression labels actionable.
+export function isActionRequired(
+  cls: ClassificationLabel,
+  positiveClasses: ReadonlySet<string> = POSITIVE_CLASSES,
+): boolean {
+  return positiveClasses.has(cls);
 }
 
 // Confidence band drives UX placement (design Pass-3): borderline items stay in
@@ -77,15 +107,17 @@ export function bandFor(score: number): ConfidenceBand {
 
 // The model's verdict on a single email/thread.
 export const Classification = z.object({
+  // Manifest-defined enrichment label. Gmail's manifest still uses ActionClass;
+  // HubSpot can now store labels such as overdue_task / stalled_deal.
   actionClass: z.string().min(1),
   actionType: ActionType,
   // 0..1; the only source of truth for the band.
   confidence: z.number().min(0).max(1),
   // Short quote from the email that justifies the call — powers the "why
   // flagged" trust line. NOT the full body.
-  evidence: z.string().max(280),
+  evidence: z.string().trim().min(1).max(280),
   // ISO date if the email implies a deadline, else null.
-  dueDate: z.string().nullable(),
+  dueDate: DueDate,
   senderImportance: SenderImportance,
 });
 export type Classification = z.infer<typeof Classification>;

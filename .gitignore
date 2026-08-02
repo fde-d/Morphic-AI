@@ -7,6 +7,5 @@ dist/
 data/
 dev-dist/
 
-# tool-owned state dirs (can be permission-locked while a daemon runs)
-.gstack/
+# tool-owned state dir (can be permission-locked while a daemon runs)
 .codex/

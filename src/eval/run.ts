@@ -2,25 +2,25 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MockClassifier } from "../classify/mock-classifier.js";
 import { ClaudeClassifier } from "../classify/claude-classifier.js";
-import { loadDotEnv } from "../env.js";
+import { applyRules, resolveTaxonomy, type ResolvedTaxonomy } from "../classify/taxonomy.js";
 import type { Classifier } from "../classify/types.js";
+import { hubspotCodeBinding } from "../connectors/hubspot/manifest-binding.js";
+import { loadDotEnv } from "../env.js";
+import hubspotManifestJson from "../manifest/examples/hubspot.manifest.json" with { type: "json" };
+import { validateManifest } from "../manifest/load.js";
+import { Classification } from "../spine/types.js";
 import { loadCorpus } from "./corpus.js";
+import { loadHubSpotCorpus } from "./hubspot-corpus.js";
 import { computeMetrics, type EvalCase } from "./metrics.js";
 
-// Eval harness CLI (design T2 / E6). Runs a classifier over one or more frozen
-// labeled corpora and gates recall per vendor, not globally. That prevents a
-// strong Gmail corpus from hiding a weak HubSpot corpus.
-//
-//   npm run eval
-//   npm run eval:mock
-//   npm run eval:hubspot:mock
-//   ... -- --corpus path --vendor hubspot --gate 0.95
-
+// Offline eval harness. Message-shaped corpora use the selected classifier;
+// HubSpot-shaped corpora exercise only local manifest rules and fixtures.
 interface Args {
   mock: boolean;
   corpora: string[];
   vendor: string | null;
   gate: number;
+  now: Date;
   minPrecision: number;
   precisionHard: boolean;
 }
@@ -31,21 +31,32 @@ function parseArgs(argv: string[], here: string): Args {
     return i >= 0 ? argv[i + 1] : undefined;
   };
   const getAll = (flag: string): string[] => {
-    const out: string[] = [];
+    const values: string[] = [];
     for (let i = 0; i < argv.length; i++) {
-      if (argv[i] === flag && argv[i + 1]) out.push(argv[i + 1]!);
+      if (argv[i] === flag && argv[i + 1]) values.push(argv[i + 1]!);
     }
-    return out;
+    return values;
   };
-  const corpora = getAll("--corpus");
+
+  const vendor = get("--vendor") ?? null;
+  const supplied = getAll("--corpus");
+  const defaultCorpus =
+    vendor === "hubspot" ? "../../eval/hubspot.seed.jsonl" : "../../eval/corpus.seed.jsonl";
+  const now = new Date(get("--now") ?? "2026-07-08T00:00:00.000Z");
+  if (Number.isNaN(now.getTime())) {
+    console.error("Invalid --now value. Use an ISO timestamp.");
+    process.exit(2);
+  }
+
   return {
     mock: argv.includes("--mock"),
     corpora:
-      corpora.length > 0
-        ? corpora.map((path) => resolve(path))
-        : [resolve(here, "../../eval/corpus.seed.jsonl")],
-    vendor: get("--vendor") ?? null,
+      supplied.length > 0
+        ? supplied.map((path) => resolve(path))
+        : [resolve(here, defaultCorpus)],
+    vendor,
     gate: Number(get("--gate") ?? "0.95"),
+    now,
     minPrecision: Number(get("--min-precision") ?? "0"),
     precisionHard: argv.includes("--precision-hard"),
   };
@@ -67,28 +78,16 @@ function pct(n: number): string {
   return `${(n * 100).toFixed(1)}%`;
 }
 
-async function main(): Promise<void> {
-  loadDotEnv();
-  const here = dirname(fileURLToPath(import.meta.url));
-  const args = parseArgs(process.argv.slice(2), here);
-  const { classifier, label } = pickClassifier(args.mock);
+interface EvalRun {
+  cases: EvalCase[];
+  label: string;
+  positiveLabelsByVendor: ReadonlyMap<string, ReadonlySet<string>>;
+}
 
+async function runMessageEval(args: Args): Promise<EvalRun> {
+  const { classifier, label } = pickClassifier(args.mock);
   const corpus = (await Promise.all(args.corpora.map((path) => loadCorpus(path)))).flat();
   const filtered = args.vendor ? corpus.filter((entry) => entry.vendorId === args.vendor) : corpus;
-  if (filtered.length === 0) {
-    console.error(
-      args.vendor
-        ? `No rows for vendor "${args.vendor}" in ${args.corpora.join(", ")}.`
-        : `Corpus ${args.corpora.join(", ")} is empty - add labeled rows first.`,
-    );
-    process.exit(2);
-  }
-
-  console.log(
-    `Eval: ${label} over ${filtered.length} items across ${vendorGroups(filtered).size} vendor(s) ` +
-      `(gate: per-vendor recall >= ${pct(args.gate)})\n`,
-  );
-
   const cases: EvalCase[] = [];
   for (const entry of filtered) {
     const c = await classifier.classify(entry.message);
@@ -99,16 +98,65 @@ async function main(): Promise<void> {
       actual: entry.label,
     });
   }
+  return { cases, label, positiveLabelsByVendor: new Map() };
+}
+
+async function runHubSpotEval(args: Args): Promise<EvalRun> {
+  if (!args.mock) {
+    console.error("HubSpot eval is an offline manifest-rule path. Use --vendor hubspot --mock.");
+    process.exit(2);
+  }
+  const manifest = validateManifest(hubspotManifestJson, { codeBinding: hubspotCodeBinding() });
+  const taxonomy = resolveTaxonomy(manifest);
+  const corpus = (await Promise.all(args.corpora.map((path) => loadHubSpotCorpus(path)))).flat();
+  const cases: EvalCase[] = corpus.map((entry) => {
+    const c = applyRules(taxonomy.rules, entry.item, { now: args.now }) ?? fyiVerdict(entry.item);
+    return {
+      id: entry.item.id,
+      vendorId: "hubspot",
+      predicted: c.actionClass,
+      actual: entry.label,
+    };
+  });
+  return {
+    cases,
+    label: `hubspot rules (offline, now=${args.now.toISOString()})`,
+    positiveLabelsByVendor: new Map([["hubspot", positiveLabelsFor(taxonomy)]]),
+  };
+}
+
+async function main(): Promise<void> {
+  loadDotEnv();
+  const here = dirname(fileURLToPath(import.meta.url));
+  const args = parseArgs(process.argv.slice(2), here);
+  const result = args.vendor === "hubspot" ? await runHubSpotEval(args) : await runMessageEval(args);
+
+  if (result.cases.length === 0) {
+    console.error(
+      args.vendor
+        ? `No rows for vendor "${args.vendor}" in ${args.corpora.join(", ")}.`
+        : `Corpus ${args.corpora.join(", ")} is empty - add labeled rows first.`,
+    );
+    process.exit(2);
+  }
+
+  const groups = vendorGroups(result.cases);
+  console.log(
+    `Eval: ${result.label} over ${result.cases.length} items across ${groups.size} vendor(s) ` +
+      `(gate: per-vendor recall >= ${pct(args.gate)})\n`,
+  );
 
   let recallPassed = true;
   let precisionFailed = false;
-  for (const [vendorId, vendorCases] of vendorGroups(cases)) {
-    const m = computeMetrics(vendorCases);
+  for (const [vendorId, vendorCases] of groups) {
+    const m = computeMetrics(vendorCases, {
+      positiveLabels: result.positiveLabelsByVendor.get(vendorId),
+    });
     console.log(`[${vendorId}] ${vendorCases.length} items`);
     console.log(`  recall (action required) : ${pct(m.recall)}   <- gate`);
     console.log(`  precision                : ${pct(m.precision)}`);
     console.log(`  f1                       : ${pct(m.f1)}`);
-    console.log(`  4-class accuracy         : ${pct(m.classAccuracy)}`);
+    console.log(`  class accuracy           : ${pct(m.classAccuracy)}`);
     console.log(
       `  confusion (action)       : TP=${m.truePositive} FP=${m.falsePositive} TN=${m.trueNegative} FN=${m.falseNegative}`,
     );
@@ -152,6 +200,25 @@ function vendorGroups<T extends { vendorId?: string }>(cases: readonly T[]): Map
     groups.set(vendorId, group);
   }
   return groups;
+}
+
+function positiveLabelsFor(taxonomy: ResolvedTaxonomy): ReadonlySet<string> {
+  return new Set(
+    taxonomy.labels
+      .map((label) => label.name)
+      .filter((name) => name !== "fyi" && name !== "ignore"),
+  );
+}
+
+function fyiVerdict(item: { dueDate?: string }) {
+  return Classification.parse({
+    actionClass: "fyi",
+    actionType: null,
+    confidence: 1,
+    evidence: "no offline HubSpot rule matched",
+    dueDate: item.dueDate ?? null,
+    senderImportance: "normal",
+  });
 }
 
 main().catch((err: unknown) => {

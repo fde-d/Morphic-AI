@@ -2,43 +2,28 @@
 
 ## viewspec
 
-### Validate dueDate format at the classifier trust boundary
-**Priority:** P2
-`src/spine/types.ts` accepts any string for `dueDate` (`z.string().nullable()`), so the
-classifier can emit "" / "TBD" / "unknown". The three consumers in
-`src/viewspec/apply.ts` disagree about what "has a due date" means (filter: `!== null`,
-grouping: truthiness, sorting: parseability), so a "deadline calendar" can render a
-"No date" group or garbage-keyed buckets. Enforce ISO shape at the boundary or
-centralize one `hasParseableDueDate` predicate. Found by adversarial review on
-fix/viewspec-deadline-filter.
-
-### "overdue" instruction matched but not expressible
-**Priority:** P3
-The MockGenerator trigger regex matches "overdue", but the view-spec schema has no
-past-due filter (`dueWithinDays` is min 0 and negative `daysUntil` is excluded in
-apply.ts), so "show overdue" returns all dated mail including future items. Either add a
-past-due filter axis to the schema or drop "overdue" from the trigger.
-
-### `due\b` regex false positives (fondue, residue, undue)
-**Priority:** P4
-`/deadlines?|due\b|overdue/` in mock-generator.ts matches any word ending in "due". Since
-the deadline branch now sets `hasDueDate: true`, a false positive hides undated mail.
-Consider leading word boundaries (`\bdue\b`, `\boverdue\b`).
-
 ## classify
 
 ### Grow the eval corpus from 10-email seed to 200+
 **Priority:** P1
 The recall gate is meaningless against the placeholder corpus. Hand-label 200+ real
 Gmail emails ("The Assignment" in docs/planning/design.md) and freeze them into
-eval/corpus.seed.jsonl.
+eval/corpus.seed.jsonl. Use `npm run corpus:check` for the current seed gate and
+`npm run corpus:ready` to verify the 200+ row / label-coverage target; the ready
+command should fail until the real labels are added. `npm run mvp:demo-check`
+intentionally skips this so the demo MVP can move; `npm run mvp:validated-check`
+keeps it as a real product gate. `npm run demo:seed` gives the demo lane safe
+sample data without requiring Composio; `npm run demo:server` serves the
+sidecar `data/demo-spine.json` without touching the normal local spine.
 
 ## compliance
 
-### T10 — Google OAuth verification + CASA (write scope)
+### Composio production privacy and deletion verification
 **Priority:** P1
-External Google process; gates public launch, not the build. Start early — see
-docs/planning/design.md T10.
+Before a hosted launch, verify the deployed privacy/deletion URLs and support
+channel, then test both Morphic source removal and upstream connected-account
+revocation through Composio. The local wipe exists (`npm run data:wipe --
+--yes`), and static `/privacy.html` + `/data-deletion.html` pages exist.
 
 ## engine (deferred from autoplan review 2026-07-02 — Morphic AI-FDE pivot)
 
@@ -65,11 +50,12 @@ docs/planning/product.md "10x" / risks).
 
 ## auth / security
 
-### Multi-user token encryption at rest
+### Composio tenant isolation and durable session metadata
 **Priority:** P2
-Gmail/HubSpot OAuth tokens use the single-user local pattern
-(`src/ingest/gmail/auth.ts`). Why: required before any second real user.
-Effort: M → S. Depends on: first external user decision.
+Use an immutable internal user ID for each Composio user, persist only opaque
+account/session references needed for reconnection, and prove one user cannot
+resolve another user's connected accounts. Morphic must never persist vendor
+OAuth tokens. Effort: M → S. Depends on: first external user decision.
 
 ### Team/permissions model design
 **Priority:** P3
@@ -79,6 +65,22 @@ Why: pre-design before first team customer, don't retrofit. Effort: L → M.
 Depends on: target-user decision (due at v0 bar).
 
 ## Completed
+
+### Validate dueDate format at the classifier trust boundary
+**Completed:** 2026-07-08
+`Classification.dueDate` now rejects empty/vague/impossible dates at the zod
+trust boundary, and `src/viewspec/apply.ts` treats older invalid persisted values
+as undated consistently across filtering, grouping, and sorting.
+
+### "overdue" instruction matched but not expressible
+**Completed:** 2026-07-08
+View specs now support `filter.overdue`; the mock and Claude generators can emit
+it, and `applyViewSpec` filters to parseable due dates before `now`.
+
+### `due\b` regex false positives (fondue, residue, undue)
+**Completed:** 2026-07-08
+The mock generator now matches due/deadline/overdue with leading word boundaries,
+so words ending in `due` no longer trigger a deadline view.
 
 ### Vendor manifest validation CLI
 **Completed:** 2026-07-02 (resolved, not built — reclassified core by DX

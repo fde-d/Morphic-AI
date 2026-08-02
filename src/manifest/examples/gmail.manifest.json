@@ -5,11 +5,9 @@
   "tier": 3,
 
   "auth": {
-    "$comment": "Multi-tenant OAuth (src/ingest/gmail/auth.ts). scopes/authUrl/tokenUrl are required for oauth2 (M122).",
-    "strategy": "oauth2",
-    "scopes": ["https://www.googleapis.com/auth/gmail.modify"],
-    "authUrl": "https://accounts.google.com/o/oauth2/v2/auth",
-    "tokenUrl": "https://oauth2.googleapis.com/token"
+    "$comment": "Morphic delegates authentication and credential storage to Composio.",
+    "strategy": "composio",
+    "scopes": ["managed-by-composio"]
   },
 
   "limits": {

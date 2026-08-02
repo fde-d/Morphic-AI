@@ -6,7 +6,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ==========================================================================
-   Gmail Triage — web-first, shadcn/ui + Tailwind. Components compose the
+   Morphic — web-first, shadcn/ui + Tailwind. Components compose the
    primitives in src/components/ui; do NOT hand-roll new component CSS here.
    Saturated color stays reserved for urgency (due pills) and confidence dots;
    everything else is neutral (design decision, unchanged from v1).
@@ -46,7 +46,7 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.488 0.217 264.4); /* the one accent: Gmail blue */
+  --primary: oklch(0.51 0.23 279); /* focused indigo accent */
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);

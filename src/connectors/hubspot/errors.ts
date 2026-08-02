@@ -3,8 +3,7 @@
 // pair (auth-loss vs retryable), so E2 should lift them into an engine-level
 // ConnectorAuthError / ConnectorRateLimitError instead of a per-vendor copy.
 
-// Token invalid, expired, or missing scopes. Callers must surface a reconnect
-// prompt, never show stale data silently.
+// Historical fixture error used by mapping and backoff regression tests.
 export class HubSpotAuthError extends Error {
   constructor(message = "HubSpot authorization invalid or expired") {
     super(message);
@@ -12,9 +11,7 @@ export class HubSpotAuthError extends Error {
   }
 }
 
-// HubSpot rate limit (HTTP 429) or transient 5xx. Retryable with backoff.
-// HubSpot private apps: 190 requests / 10s burst — easy to hit when pulling
-// five object types, so the client retries these with jittered backoff.
+// Historical rate-limit shape used by offline backoff regression tests.
 export class HubSpotRateLimitError extends Error {
   constructor(
     message = "HubSpot rate limit",

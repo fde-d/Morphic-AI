@@ -111,6 +111,17 @@ describe("applyRules — rules-before-LLM evaluator", () => {
     expect(v?.dueDate).toBe("2026-03-01"); // mirrors the item's own deadline
   });
 
+  it("synthesizes manifest-defined labels beyond Gmail's ActionClass enum", () => {
+    const rules = [rule({ field: "hs_timestamp", op: "before", value: "{{now}}" }, "overdue_task")];
+    const v = applyRules(
+      rules,
+      item({ dueDate: "2026-07-01", payload: { hs_timestamp: "2026-07-01T00:00:00Z" } }),
+      { now: new Date("2026-07-08T00:00:00Z") },
+    );
+    expect(v?.actionClass).toBe("overdue_task");
+    expect(() => Classification.parse(v)).not.toThrow();
+  });
+
   describe("op semantics (pinned)", () => {
     it("equals matches only on exact value; missing field → no match", () => {
       const r = [rule({ field: "status", op: "equals", value: "won" })];
@@ -146,6 +157,13 @@ describe("applyRules — rules-before-LLM evaluator", () => {
       expect(applyRules(overdue, pastTask, now)?.actionClass).toBe("overdue_task");
       expect(applyRules(overdue, futureTask, now)).toBeNull();
       expect(applyRules(future, futureTask, now)?.actionClass).toBe("overdue_task");
+    });
+
+    it("supports {{now}} as a dynamic ISO date comparison target", () => {
+      const r = [rule({ field: "dueDate", op: "before", value: "{{now}}" })];
+      const ctx = { now: new Date("2026-07-08T00:00:00Z") };
+      expect(applyRules(r, item({ dueDate: "2026-07-01" }), ctx)).not.toBeNull();
+      expect(applyRules(r, item({ dueDate: "2026-07-10" }), ctx)).toBeNull();
     });
 
     it("isEmpty matches missing OR empty; isNotEmpty matches present non-empty", () => {

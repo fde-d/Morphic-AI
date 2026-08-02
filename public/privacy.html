@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Morphic Privacy Policy</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #17201b;
+        background: #f7f8f4;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        box-sizing: border-box;
+        max-width: 820px;
+        min-height: 100vh;
+        padding: 48px 24px 72px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 2rem;
+        line-height: 1.15;
+      }
+      h2 {
+        margin: 32px 0 10px;
+        font-size: 1.1rem;
+      }
+      p,
+      li {
+        color: #34433a;
+        font-size: 1rem;
+        line-height: 1.7;
+      }
+      a {
+        color: #1f6f50;
+      }
+      .updated {
+        margin: 0 0 32px;
+        color: #66736b;
+      }
+      .notice {
+        padding: 14px 16px;
+        border: 1px solid #d8dfd5;
+        background: #ffffff;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Morphic Privacy Policy</h1>
+      <p class="updated">Last updated: July 16, 2026</p>
+
+      <p class="notice">
+        Morphic is a connector-neutral workspace MVP. Optional real app connections are authorized and
+        accessed through Composio; Morphic does not ask for or store vendor OAuth tokens.
+      </p>
+
+      <h2>Connected App Data We Access</h2>
+      <p>
+        When you connect an app, Composio manages the external authorization. Morphic creates a scoped
+        session that exposes only the allowlisted read tools for that app. Morphic receives bounded records
+        needed to build the workspace; vendor credentials, private MCP headers, and Composio project keys
+        are not sent to the browser.
+      </p>
+
+      <h2>How We Use Data</h2>
+      <ul>
+        <li>To normalize connected records into a consistent workspace.</li>
+        <li>To show judgments, confidence, dates, and short evidence that explain why an item was flagged.</li>
+        <li>To compile and render the workspace requested by the user.</li>
+        <li>To send body-free local/web push notifications when configured.</li>
+      </ul>
+
+      <h2>Storage And Processing</h2>
+      <p>
+        The local MVP stores normalized metadata, judgments, confidence, dates, and short evidence in local
+        app state. Raw source bodies and credential fields are omitted from Morphic's spine data file.
+      </p>
+      <p>
+        If the Claude classifier is configured, Morphic may send relevant normalized content to Anthropic
+        only to provide the user-facing classification feature. If the mock classifier is configured,
+        Morphic does not send that content to Anthropic. Composio processes connected-app requests as the
+        managed connection provider.
+      </p>
+
+      <h2>Sharing</h2>
+      <p>
+        We do not sell connected-app data, use it for advertising, or transfer it to data brokers. Data is
+        processed by Morphic and configured service providers only to provide visible user-facing features,
+        comply with law, or investigate security or abuse.
+      </p>
+
+      <h2>Deletion</h2>
+      <p>
+        You can delete local Morphic app state, remove a source, and revoke its connected account at any
+        time. See the
+        <a href="/data-deletion.html">data deletion instructions</a>.
+      </p>
+
+      <h2>Security</h2>
+      <p>
+        The local API binds to loopback by default and requires a local bearer token. The Composio project
+        key, private MCP endpoint headers, and local app state must be protected on the server where Morphic
+        runs. Hosted multi-user deployments must also enforce per-user account isolation.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Use the support channel published by the Morphic deployment you are using.
+      </p>
+    </main>
+  </body>
+</html>

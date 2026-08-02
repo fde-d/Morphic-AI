@@ -32,6 +32,7 @@ describe("example manifests", () => {
     const m = loadManifest(read("hubspot.manifest.json"), { codeBinding: hubspotCodeBinding() });
     expect(m.vendorId).toBe("hubspot");
     expect(m.tier).toBe(2);
+    expect(m.auth.strategy).toBe("composio");
     // The seam guard: manifest fields match connectors/hubspot/types.ts.
     expect(m.objectTypes.map((o) => o.name)).toEqual([
       "contacts",
@@ -81,7 +82,7 @@ describe("loadManifest failures", () => {
         vendorId: "v",
         displayName: "V",
         tier: 1, // promises taxonomy → M400
-        auth: { strategy: "private-app-token" },
+        auth: { strategy: "composio" },
         limits: { maxRequests: 1, windowMs: 1 },
         objectTypes: [{ name: "o", lastModifiedProp: "m", fields: [{ name: "m", kind: "date" }] }],
         associations: [{ from: "o", to: "ghost" }], // M100

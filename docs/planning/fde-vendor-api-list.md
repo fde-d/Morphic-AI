@@ -1,6 +1,9 @@
-# FDE Engine Vendor API List
+# FDE Engine Vendor Coverage List
 
-This list focuses on vendors that expose useful APIs for building an FDE engine: a system that connects to a vendor app, pulls its data/actions as primitives, and renders a custom user interface on top.
+This list catalogs useful vendor object models for the FDE engine. The linked API
+documentation is domain research only: the MVP does not implement direct vendor
+clients or authentication. Every real connection and tool call runs through a
+Composio-managed session.
 
 ## Best Starting Vendors
 

@@ -41,4 +41,18 @@ describe("computeMetrics", () => {
     expect(m.recall).toBe(1);
     expect(m.classAccuracy).toBe(0);
   });
+
+  it("accepts a per-vendor positive label set", () => {
+    const hubspotPositive = new Set(["overdue_task", "stalled_deal", "unanswered_ticket"]);
+    const cases = [
+      c("task", "overdue_task", "overdue_task"),
+      c("deal", "fyi", "stalled_deal"),
+      c("note", "fyi", "fyi"),
+    ];
+    const m = computeMetrics(cases, { positiveLabels: hubspotPositive });
+    expect(m.truePositive).toBe(1);
+    expect(m.falseNegative).toBe(1);
+    expect(m.trueNegative).toBe(1);
+    expect(m.recall).toBeCloseTo(0.5);
+  });
 });

@@ -73,7 +73,7 @@ describe("viewSpecSchemaFor — strictness matches the old enums", () => {
       vendorId: "acme",
       displayName: "Acme",
       tier: 2,
-      auth: { strategy: "api-key" },
+      auth: { strategy: "composio" },
       limits: { maxRequests: 10, windowMs: 1000 },
       objectTypes: [
         { name: "ticket", lastModifiedProp: "updatedAt", fields: [{ name: "updatedAt", kind: "date" }] },
@@ -125,7 +125,7 @@ describe("viewSpecSchemaFor — strictness matches the old enums", () => {
       vendorId: "custom",
       displayName: "Custom",
       tier: 2,
-      auth: { strategy: "api-key" },
+      auth: { strategy: "composio" },
       limits: { maxRequests: 10, windowMs: 1000 },
       objectTypes: [
         {
@@ -158,7 +158,7 @@ describe("fallback-to-default-view guarantee is preserved", () => {
       vendorId: "acme0",
       displayName: "Acme0",
       tier: 0,
-      auth: { strategy: "api-key" },
+      auth: { strategy: "composio" },
       limits: { maxRequests: 10, windowMs: 1000 },
       objectTypes: [
         { name: "row", lastModifiedProp: "updatedAt", fields: [{ name: "updatedAt", kind: "date" }] },

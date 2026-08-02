@@ -73,4 +73,22 @@ describe("InMemorySpineStore", () => {
     expect(store.get("a")?.snoozedUntil).toBe("2026-07-02T08:00:00Z");
     expect(store.setSnooze("missing", "2026-07-02T08:00:00Z")).toBe(false);
   });
+
+  it("can replace the whole snapshot for replayable demos", () => {
+    const store = new InMemorySpineStore({
+      emails: [make("old")],
+      cursor: "old-cursor",
+      syncedAt: "2026-07-01T10:00:00Z",
+    });
+
+    store.replace({
+      emails: [make("new")],
+      cursor: "new-cursor",
+      syncedAt: "2026-07-08T16:00:00Z",
+    });
+
+    expect(store.all().map((email) => email.id)).toEqual(["new"]);
+    expect(store.cursor()).toBe("new-cursor");
+    expect(store.syncedAt()).toBe("2026-07-08T16:00:00Z");
+  });
 });

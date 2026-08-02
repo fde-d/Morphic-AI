@@ -1,40 +1,53 @@
 # Changelog
 
-All notable changes to gmail-triage are documented here.
+All notable changes to Morphic are documented here.
 Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
 
-## [0.2.0.0] - 2026-07-05
+## [0.2.0.0] - 2026-07-16
 
 ### Added
 
-- E5.5 HubSpot Tier 2: the HubSpot manifest now declares its business-object
-  judgment taxonomy (`stalled_deal`, `overdue_task`, `unanswered_ticket`, `fyi`),
-  rules-before-LLM labels for obvious status/date cases, a planner field catalog,
-  and the safe-write executor refs already registered by E4.
-- HubSpot can now be evaluated separately from Gmail: the eval runner gates
-  recall per vendor, `eval/hubspot.corpus.seed.jsonl` seeds the HubSpot corpus,
-  and CI runs the HubSpot recall gate alongside the Gmail gate.
-- HubSpot app generation has a working scaffold: the interview session,
-  persisted answers, app-spec compile path, generated shell, and refinement
-  overlay are wired against a stub question tree so real interview content can
-  drop in without rebuilding the plumbing.
-- Elicit goldens now compile stored interview transcripts into expected
-  app-specs, with CI enforcing schema-valid output and key-field matches.
-- T-S sync worker: `createSyncWorker` adds run status, sync-at-connect/manual
-  reasons, persisted last-sync status, scheduled full-pull reconcile, and server
-  endpoints for status/reconcile-aware sync flows.
-- A0 operating doc: manual FDE sessions are now documented as post-MVP
-  validation and question-tree tuning, not an MVP launch gate.
+- Connector-neutral MVP runtime with two credential-free fixture adapters,
+  materially different object contracts, and a shared conformance boundary.
+- Deterministic structured-intent to AppSpec v1 compiler with persistent views.
+- Preview-before-confirm safe mock actions and visible audit history.
+- Authenticated `/api/mvp/*` routes for bootstrap, generation, preview,
+  execution, and reset.
+- Independent connector catalog and lifecycle routes for adding, syncing,
+  selecting, and disconnecting optional read-only apps through Composio.
+- Composio Session integration for independently managed Notion, Linear,
+  Gmail, and HubSpot sources, including hosted authorization start/complete/
+  cancel lifecycle and private per-session MCP endpoints.
+- Allowlisted Composio read recipes and bounded generic normalization into the
+  existing neutral Item, judgment, manifest, and AppSpec contracts.
+- Server-side-only Composio project credentials, private MCP session headers,
+  opaque account references, and credential redaction from public payloads.
+- Desktop-first responsive Morphic workspace UI built from shadcn/ui primitives
+  and Lucide icons.
+- Automated conformance, readiness, API, and UI interaction proof plus live
+  desktop/mobile browser verification.
+- Vendor-domain regression coverage for HubSpot taxonomy, rules, field catalog,
+  and a separately gated frozen corpus without adding a live vendor client.
+- Elicitation scaffolding with persisted sessions, deterministic AppSpec
+  compilation, refinement overlays, and golden transcript evaluation in CI.
+- Background-sync infrastructure with run status, connect/manual reasons,
+  persisted last-sync status, queued reconcile, and status-aware server flows.
+- An A0 operating kit that treats five manual FDE sessions as post-MVP demand
+  validation and question-tree tuning rather than a demo launch dependency.
 
 ### Changed
 
-- HubSpot field catalog grouping/sorting now advertises only neutral axes the
+- Composio is the sole authentication and transport provider for real app
+  connections; direct Google OAuth and HubSpot token paths are removed.
+- Deterministic sync stays server-controlled instead of executing unrestricted
+  tools directly from the browser.
+- `npm run demo` starts from credential-free fixtures and does not construct a
+  live connector unless the user explicitly adds one through Composio.
+- Product metadata, PWA identity, readiness checks, and planning now describe
+  the connector-neutral Morphic MVP.
+- HubSpot field-catalog grouping and sorting advertise only neutral axes the
   current ViewSpec engine can execute; vendor-specific fields remain filterable
-  until generic field group/sort execution lands.
-- HubSpot deal-stage actions now use declared enum values, and generated action
-  panels render readable enum chips like "Closed won" instead of raw CRM IDs.
-- The app shell now exposes Gmail and HubSpot surfaces side by side, keeping the
-  Gmail queue intact while the HubSpot generated-app flow is built out.
+  regression inputs.
 
 ### Fixed
 
@@ -44,6 +57,12 @@ Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
   follow-up reconcile instead of joining and disappearing.
 - `fieldCatalogFromManifest` rejects unsupported group/sort axes instead of
   silently dropping them.
+
+### Removed
+
+- Direct Google OAuth, Gmail API, HubSpot private-token, pull, dashboard, and
+  write-client paths. Real Gmail and HubSpot access now follows the same
+  Composio-managed boundary as every other live app.
 
 ## [0.1.6.0] - 2026-07-05
 
@@ -193,8 +212,8 @@ Format: [X.Y.Z.W] - YYYY-MM-DD with Added / Changed / Fixed / Removed sections.
 
 ### Fixed
 
-- Test runner no longer crashes when the tool-owned `.gstack/` state directory
-  is permission-locked (vitest crawl exclusion).
+- Test runner no longer crashes when tool-owned local state is
+  permission-locked (vitest crawl exclusion).
 
 ## [0.1.1.0] - 2026-07-01
 

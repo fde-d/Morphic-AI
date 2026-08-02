@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Morphic Data Deletion</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #17201b;
+        background: #f7f8f4;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        box-sizing: border-box;
+        max-width: 820px;
+        min-height: 100vh;
+        padding: 48px 24px 72px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 2rem;
+        line-height: 1.15;
+      }
+      h2 {
+        margin: 32px 0 10px;
+        font-size: 1.1rem;
+      }
+      p,
+      li {
+        color: #34433a;
+        font-size: 1rem;
+        line-height: 1.7;
+      }
+      code {
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: #e9eee6;
+      }
+      a {
+        color: #1f6f50;
+      }
+      .updated {
+        margin: 0 0 32px;
+        color: #66736b;
+      }
+      .notice {
+        padding: 14px 16px;
+        border: 1px solid #d8dfd5;
+        background: #ffffff;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Morphic Data Deletion</h1>
+      <p class="updated">Last updated: July 16, 2026</p>
+
+      <p class="notice">
+        These instructions cover the local MVP. If you use a hosted deployment, contact its published
+        support channel for account-level deletion.
+      </p>
+
+      <h2>Delete Local Morphic Data</h2>
+      <ol>
+        <li>Stop the Morphic server if it is running.</li>
+        <li>Preview the local files that will be removed with <code>npm run data:wipe:dry-run</code>.</li>
+        <li>Delete local app state with <code>npm run data:wipe -- --yes</code>.</li>
+      </ol>
+      <p>
+        This removes gitignored local app artifacts such as normalized spine data, notification state, and
+        local API token state under <code>data/</code>. It does not edit <code>.env</code>.
+      </p>
+
+      <h2>Disconnect Managed App Accounts</h2>
+      <ol>
+        <li>Remove the connected source from Morphic.</li>
+        <li>Open the Composio dashboard and revoke or delete the corresponding connected account.</li>
+        <li>If this local installation should no longer access Composio, remove <code>COMPOSIO_API_KEY</code> from <code>.env</code>.</li>
+      </ol>
+      <p>
+        Removing a source from Morphic clears its local session but does not silently revoke the upstream
+        authorization retained by Composio. Complete the second step when full revocation is intended.
+      </p>
+
+      <h2>Browser And Push Notifications</h2>
+      <p>
+        If you enabled browser notifications, remove the notification permission from your browser settings
+        for the Morphic origin. The local wipe removes Morphic's stored push subscription state.
+      </p>
+
+      <h2>What Remains</h2>
+      <p>
+        Source records remain in the external app unless you delete them there. Removing local Morphic data
+        does not delete upstream records, and a Composio connected account remains until explicitly revoked.
+      </p>
+
+      <p><a href="/privacy.html">Back to privacy policy</a></p>
+    </main>
+  </body>
+</html>

@@ -35,11 +35,17 @@ export class MockGenerator implements ViewSpecGenerator {
     }
 
     // --- Filter: scope ---
+    // "overdue" is a past-due filter, not just "has a due date".
+    if (/\boverdue\b|\bpast due\b/.test(t)) {
+      spec.filter = { ...spec.filter, hasDueDate: true, overdue: true };
+      spec.sort = { field: "dueDate", direction: "asc" };
+      matched = true;
+    }
     // "deadline"/"due" in user speech means "has a due date", not the
     // classifier's actionType=deadline — a form due Friday IS a deadline to the
     // user. Filtering on actionType made the advertised "deadline calendar"
     // instruction render an empty view over a queue full of dated emails.
-    if (/deadlines?|due\b|overdue/.test(t)) {
+    if (/\bdeadlines?\b|\bdue\b/.test(t)) {
       spec.filter = { ...spec.filter, hasDueDate: true };
       spec.sort = { field: "dueDate", direction: "asc" };
       matched = true;

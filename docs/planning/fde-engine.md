@@ -1,17 +1,17 @@
 # FDE Engine (v1 plan)
 
-Created 2026-07-02. Status: ACTIVE.
-**Update (2026-07-06, founder):** engine refactor is DONE — E1, E-M, E2, E3,
-E4, E5 all shipped (v0.1.2.0–v0.1.6.0), Gmail recall gate green throughout.
-The next-version plan (v0.2 arc, below under "Next version — v0.2") was
-written directly by the founder + agent without a gstack review cycle; the
-2026-07-02 gstack review reports and decision audit in product.md remain the
-record for everything locked before this date.
-Decision (founder, 2026-07-02 morning): the FDE engine is the most critical
-piece of the application. **Gmail stays connector #1** (no pivot, nothing built
-is thrown away); the [vendor API list](fde-vendor-api-list.md) becomes the
-connector roadmap, with **HubSpot as connector #2** — the proof that the
-engine is real.
+Created 2026-07-02. Status: ARCHIVED IMPLEMENTATION HISTORY.
+
+The engine refactor and the v0.2 seeded elicitation, AppSpec evaluation, and
+background-sync scaffolds shipped by 2026-07-08. Those reusable capabilities
+remain; older vendor ordering and direct connection work are historical only.
+
+**Current override (founder, updated 2026-07-16):** the MVP core is
+connector-agnostic, and Composio is the sole supported authentication and
+transport layer for real apps. Direct Gmail and HubSpot authentication/API
+adapters are not supported paths. The neutral contract and proof bar live in
+[mvp-architecture.md](mvp-architecture.md). Completed tasks below remain
+implementation history; their older connector order is superseded.
 
 **Update (2026-07-02 afternoon, founder — see [product.md](product.md)):** the
 engine is now THE PRODUCT — Morphic, the AI Forward-Deployed Engineer. A new
@@ -21,11 +21,10 @@ Everything previously locked here stands.
 
 ## What the FDE engine is
 
-A system that connects to a vendor app, pulls its data and actions as
-primitives, and renders a custom user interface on top (see
-[fde-vendor-api-list.md](fde-vendor-api-list.md)). The malleable Gmail inbox in
-[design.md](design.md) is instance #1 of this engine, not the whole product.
-The engine is the generalization of what already exists in `src/`.
+A system that receives data and capabilities through a connector contract,
+turns them into trusted primitives, and renders a custom user interface on top.
+The fixture/import adapter is the credential-free MVP path. Composio-managed
+Sessions are the only path for optional live app data.
 
 ## Engine layers, and where each lives today
 
@@ -46,21 +45,15 @@ every layer.
 
 ## Locked engine decisions
 
-1. **Gmail stays connector #1.** The T1–T10 build (design.md) continues; the
-   engine work must never break the Gmail launch path. The CI recall gate is
-   the regression tripwire for every engine refactor.
-2. **Connector roadmap comes from the vendor list.** HubSpot is connector #2
-   (cleanest APIs, free test accounts, real CRM primitives, app-card surface,
-   no CASA wall). Zendesk or Shopify is the #3 candidate. The list's
-   "start with HubSpot" build order applies to *connector #2 onward*; Gmail
-   already exists and keeps its slot.
-3. **Rule of two.** No speculative abstraction before the HubSpot spike forces
-   it. Spike first, extract second. An engine designed against one vendor is a
-   guess; against two it is a contract.
-4. **Proof bar:** the HubSpot read-only dashboard ships by adding a vendor
-   manifest + connector code only — zero changes to spine core, planner, or
-   renderer. If that holds, the engine is real. If it doesn't, the retro says
-   exactly which layer leaked.
+1. **No primary vendor for the MVP.** The product loop must run without live
+   credentials, schemas, or vendor-specific UI.
+2. **Contract-first boundary.** Connectors register capabilities through the
+   manifest and adapter contracts; the core consumes only those contracts.
+3. **One live connection boundary.** All real apps authenticate and execute
+   allowlisted reads through Composio; direct vendor clients do not return.
+4. **Proof bar:** two materially different fixture manifests run through the
+   same spine, compiler, renderer, and action runtime without core changes.
+   Optional Composio recipes do not replace the credential-free proof bar.
 5. **Own surface first.** The engine renders its own web app. Embedded vendor
    surfaces (HubSpot app cards, Zendesk Apps Framework) are distribution
    channels for later, not v1 targets.
@@ -78,7 +71,8 @@ Each connector is a package that registers one manifest with the engine core:
   (read / safe-write; destructive actions do not exist in v1), executor.
   HubSpot safe writes per the vendor list: create task, add note, update deal
   stage.
-- **Auth + limits** — OAuth config, scopes, rate-limit/backoff policy.
+- **Managed access + limits** — Composio toolkit, allowlisted tools, bounded
+  arguments, normalization contract, and retry/rate-limit policy.
 
 ## Engine tasks
 
@@ -108,35 +102,18 @@ Each connector is a package that registers one manifest with the engine core:
   thread-level, evidence, output contract); manifest owns labels + domain framing
   (`promptTemplate` trimmed to framing) + `rules`. Classifier flow is
   prefilter → rules → LLM; `ClaudeClassifier` defaults to Gmail so call sites are
-  unchanged. `Classification.actionClass` stays the 4-value enum (widening
-  deferred to the HubSpot-taxonomy epic); precision tripwire added to
+  unchanged. `Classification.actionClass` initially stayed the 4-value enum
+  (widened to manifest-defined labels in E6 for HubSpot taxonomy); precision tripwire added to
   `eval/run.ts` (`--min-precision`). Plan: `e3-taxonomy-config.md`. 42 classify
   tests; full suite 241 green.
 - [x] **E4 (P2, done 2026-07-05)** — actions — Declarative action registry with safety tiers;
   re-register Gmail done/archive/snooze; add HubSpot create-task / add-note /
   update-deal-stage.
-  **Shipped in `src/actions/`:** `registry.ts` (`ActionRegistry` — the engine
-  choke point: resolve action by name → enforce `safety === "safe-write"` →
-  resolve executor by `executorRef` → validate params against `ActionDef.params`
-  → run; `ActionError` codes `unknown_action`/`unsafe`/`no_executor`/`bad_params`/
-  `not_found`). The registry owns policy; executors own the vendor write + spine
-  effect. `gmail-executors.ts` re-registers done/archive/snooze as executors
-  (`gmail.done`/`gmail.archive`/`gmail.snooze`) preserving the reconcile order
-  (Gmail write first, spine drop second). `apply.ts` is now a thin Gmail adapter
-  over the registry — public contract (`ActionRequest`/`ActionResult`/
-  `ActionError`) unchanged, so `server.ts` and the client are untouched; the
-  shipping Gmail path runs the same manifest-driven registry a second connector
-  would. `src/manifest/gmail.ts` is the canonical validated `GMAIL_MANIFEST`.
-  **HubSpot (real client, fake-tested):** `connectors/hubspot/write-port.ts`
-  (`HubSpotWriter` + `MockHubSpotWriter`), `write-client.ts` (`HubSpotWriteClient`
-  — POST tasks/notes, PATCH deal stage; auth/rate error mapping mirrors the read
-  client), `executors.ts` (`registerHubSpotActions` + `HUBSPOT_WRITE_ACTIONS`
-  action defs). The bundled hubspot manifest stays Tier 0 (bumping to Tier 3 is
-  gated on HubSpot taxonomy + fieldCatalog, E3/E5 — M400/M401), but the executors
-  exist in code and `hubspotCodeBinding` now lists their `executorRef`s so the
-  JSON↔code seam (M300) resolves the moment the manifest bumps. 21 new tests
-  (registry 9, HubSpot executors 6, write-client 6); full suite 262 green;
-  `npm run manifest:check` green.
+  **Current status:** the generic `ActionRegistry` remains as an offline safety
+  and regression layer. The former direct Gmail and HubSpot write clients were
+  removed on 2026-07-16. The current MVP exposes fixture actions only; any future
+  live action must use a Composio-managed session and pass the preview, confirm,
+  allowlist, and audit gates.
 - [x] **E5 (P2, done 2026-07-04)** — planner — View-spec field catalog resolved from the
   manifest instead of the hardcoded enums in `src/viewspec/types.ts`; invalid
   spec still falls back to the vendor's default view.
@@ -145,19 +122,19 @@ Each connector is a package that registers one manifest with the engine core:
   `viewSpecSchemaFor(catalog)` builds the ViewSpec zod schema per manifest.
   Tier<2 manifest → group-only catalog → any real spec falls back to default.
 - [x] **E5.5 (P1, done 2026-07-08)** — hubspot-tier-up — HubSpot manifest
-  Tier 0 → Tier 2. (a) HubSpot `fieldCatalog` keeps all connector-requested
-  properties filterable and exposes only ViewSpec-supported neutral group/sort
-  axes; (b) HubSpot taxonomy ships as manifest config:
-  stalled_deal / overdue_task / unanswered_ticket / fyi, with rules-before-LLM
-  for status/date cases; (c) manifest bump activates the E4 write executors
-  already in code (`hubspotCodeBinding` resolves M300; clears the M400/M401 tier
-  gates). Tier 3 waits on seeded E8 question-tree content; A0 validates and
-  tunes it after the MVP loop exists.
-- [x] **E6 (P2, done 2026-07-05)** — eval — Frozen HubSpot corpus + CI gate
-  mirroring the Gmail eval harness; measure classification quality per vendor,
-  not globally. **Shipped:** `eval/hubspot.corpus.seed.jsonl`,
-  vendor-aware `src/eval/run.ts`, `npm run eval:hubspot:mock`, and a CI gate.
-- [ ] **E7 (P3)** — retro + connector #3 go/no-go — Measure time-to-connector
+  gained a business-object taxonomy and planner field catalog. These are now
+  offline regression assets; real HubSpot access is Composio-managed and the
+  former direct write clients are removed.
+- [x] **E6 (P2, done 2026-07-08)** — eval — Frozen HubSpot corpus + CI gate mirroring the Gmail
+  eval harness; measure classification quality per vendor, not globally.
+  **Shipped:** `Classification.actionClass` now accepts manifest-defined labels
+  while Gmail keeps the `ActionClass` helper/positive-class defaults;
+  `applyRules` supports `{{now}}` for date-relative HubSpot rules; HubSpot
+  manifest bumped to Tier 1 with `stalled_deal`, `overdue_task`,
+  `unanswered_ticket`, and `fyi`; `eval/hubspot.seed.jsonl` freezes six CRM
+  records; `npm run eval:hubspot:mock` runs the keyless manifest-rule gate and
+  `.github/workflows/ci.yml` runs it beside Gmail's `eval:mock`.
+- [x] **E7 (P3, done 2026-07-08)** — retro + connector #3 go/no-go — Measure time-to-connector
   for HubSpot; decide Zendesk vs Shopify (or stop and deepen) with that number.
   **Exit criteria (DX review, F8/F11):** (a) "connector authoring guide v1"
   written while the HubSpot pain is fresh + schema reference generated from the
@@ -167,6 +144,13 @@ Each connector is a package that registers one manifest with the engine core:
   (c) CI check enforcing the proof bar: PRs labeled `connector:*` touch only
   `src/connectors/<vendor>/` + manifest files (turns locked-decision-4 into a
   guardrail).
+  **Progress 2026-07-08:** [connector-authoring-guide.md](connector-authoring-guide.md)
+  is v1, [manifest-schema-reference.md](manifest-schema-reference.md) is
+  generated from `src/manifest/schema.ts`, and CI checks both the generated doc
+  and `npm run manifest:check`. `npm run connector:guard` enforces the
+  `connector:<vendor>` PR boundary. [e7-hubspot-retro.md](e7-hubspot-retro.md)
+  records the measured split and chooses Zendesk as connector #3, but not before
+  E8 proves the interview/app loop.
 - [x] **E-M (P1, done 2026-07-04)** — manifest — Single owned artifact: one
   zod schema for the whole vendor manifest + annotated `manifest.example.json`
   (Gmail as config #1) + loader + validation entry (`npm run manifest:check`,
@@ -177,15 +161,13 @@ Each connector is a package that registers one manifest with the engine core:
   `errors.ts` (M0xx structural / M1xx internal / M2xx taxonomy / M3xx code-seam
   / M4xx tier-gating), `integrity.ts` (`checkIntegrity` + `checkTiers` +
   `checkCodeSeam`), `load.ts` (`loadManifest`, `$comment` doc-key stripping),
-  `check-cli.ts`. Two annotated example manifests: `examples/gmail.manifest.json`
-  (Tier 3, all sections) and `examples/hubspot.manifest.json` (Tier 2 after
-  the spike). The JSON↔code seam binds the HubSpot manifest to the connector's
-  `PROPERTIES`/`LAST_MODIFIED_PROP` via `connectors/hubspot/manifest-binding.ts`
-  (`hubspotCodeBinding`) — drift between `types.ts` and the manifest now fails
-  M310/M311/M312. 23 tests; `npm run manifest:check` green.
+  `check-cli.ts`. The annotated Gmail- and HubSpot-shaped examples now declare
+  Composio-managed auth. Their taxonomy, field, and JSON↔mapping drift checks
+  remain offline regression coverage; neither manifest provides a direct vendor
+  authentication or API path.
 - [ ] **A0 (P1, POST-MVP VALIDATION, NEW id 2026-07-06 — content unchanged from
   product.md's Assignment)** — five manual FDE interview sessions: write the 10
-  questions, run them on yourself (HubSpot sandbox + Gmail) and on ONE other
+  questions, run them on yourself using fixtures or Composio-managed sources and on ONE other
   tool-user, sketch the implied apps, record reactions verbatim. Output =
   question-tree v1 + first demand datapoint. No code; an afternoon. **Founder
   scope cut (2026-07-08):** A0 no longer gates the MVP; v0.2 ships with a seeded
@@ -194,17 +176,18 @@ Each connector is a package that registers one manifest with the engine core:
 - [x] **T-S (P1, done 2026-07-08)** — background sync worker — sync is now a
   real component before E8 choreography needs it. **Shipped:** sync-at-connect,
   `/api/sync/status` progress, single-flight guard, restart-aware status,
-  periodic full-pull reconcile hook, and paginated app reads.
-- [ ] **E8-pre (P1)** — A2UI evaluation spike before building the multi-view
-  app shell: adopt/wrap/reject with reasons, recorded here; record the
-  agent-facing-surface decision (product.md) alongside. Timeboxed <1 day.
+  periodic full-pull reconcile hook, and paginated reads. It is transport-neutral;
+  real app sync must enter through Composio.
+- [x] **E8-pre (P1, done 2026-07-08)** — A2UI evaluation spike recorded in
+  [e8-pre-a2ui-verdict.md](e8-pre-a2ui-verdict.md): use the local AppSpec shell
+  now while keeping an A2UI/AG-UI-shaped adapter boundary for later.
 - [x] **E8 (P1, scaffold done 2026-07-05)** — elicit-skeleton — seeded
   question-tree content can now drive the MVP without waiting on A0; A0 later
   validates and revises the tree with real sessions. The compile/persist/renderer
   plumbing exists against a stub tree.
   **Shipped:** `src/elicit/` question tree + sessions + local persistence,
   `src/appspec/` versioned AppSpec + per-view validation, deterministic
-  answer→app compile, and the HubSpot generated-app shell in `src/ui/`.
+  answer→app compile, and the generated-app shell in `src/ui/`.
 - [x] **E9 (P2, scaffold done 2026-07-05)** — elicit-agent — mock agent
   follow-ups inside skeleton steps plus post-render refinement replay through a
   zod-validated overlay. Cost/budget failures degrade to pure skeleton mode.
@@ -213,47 +196,38 @@ Each connector is a package that registers one manifest with the engine core:
   `npm run eval:elicit`, and CI gate requiring schema-valid, no-fallback key
   field matches on ≥90% (currently 100% on the stub tree).
 
-Sequencing against the Gmail plan: T9 (trust UI) and T10 (CASA/OAuth
-verification) continue in parallel and are unaffected. ~~E1 can start now;
-E2–E5 land only with the Gmail CI gate green~~ (done — gate stayed green).
-E8 depends on E2+E5 (both done), E5.5, and the sync worker; A0 is now
-post-MVP validation, not a gate. E9/E10 follow E8. The product.md **v0 bar**
-(read-only HubSpot app from the interview; writes demoed on Gmail via T7) —
-updated founder sequence as of 2026-07-08: **E5.5 ∥ T-S → E6 → E8-pre → seeded
-E8 → E9 → E10 → A0 validation**. E5.5 carries the "E3 taxonomy config on
-HubSpot objects" clause — the enrichment IS the demo hero.
+The historical 2026-07-08 sequence was **E5.5 ∥ T-S → E6 → E8-pre → seeded
+E8 → E9 → E10 → A0 validation**. The scaffolded elicitation and sync work is
+preserved. The 2026-07-16 architecture override removes the parallel direct
+Gmail/HubSpot launch tracks: fixture workflows prove the core, optional real
+apps enter only through Composio, and A0 remains post-MVP validation.
 
-## v0.2 status (updated 2026-07-08)
+## v0.2 status (updated 2026-07-16)
 
-v0.1.x was the engine refactor; it is complete. **v0.2 has one job: close the
-interview→app loop on user #0** — the product.md v0 bar. Main already carries
-the E6/E8/E9/E10 scaffold; this branch adds the missing E5.5/T-S work and moves
-A0 after the MVP loop.
+v0.1.x was the engine refactor; it is complete. v0.2 closes the intent/interview
+to AppSpec loop on user #0 using credential-free fixtures, while retaining the
+E6/E8/E9/E10 and T-S work. Composio is the sole real-app boundary.
 
 | Status | Task | Notes |
 |---|---|---|
-| Done | **E5.5** — HubSpot fieldCatalog + taxonomy, manifest → Tier 2 | Demo hero. Rules-first classification; activates the E4 executors already in code. |
-| Done | **T-S** — background sync worker + reconcile + pagination | Pre-req for E8's sync-at-connect / reveal gating. |
+| Done | **E5.5** — HubSpot-shaped field catalog + taxonomy | Offline rules-first regression evidence; no direct connection path. |
+| Done | **T-S** — background sync worker + reconcile + pagination | Transport-neutral sync infrastructure; real sources use Composio. |
 | Done | **E6** — HubSpot eval corpus + CI gate | Per-vendor eval path and HubSpot CI gate are in main. Real-model prompt-contract coverage remains an E6 follow-up. |
-| Todo | **E8-pre** — A2UI verdict | <1 day; shell design finalizes only after this. |
+| Done | **E8-pre** — A2UI verdict | Local AppSpec shell now; adapter-shaped boundary later. |
 | Scaffold done | **E8** — interview skeleton + appspec compile + multi-view shell + spec sheet | Starts from seeded HubSpot/Gmail question trees; A0 validates later. |
 | Scaffold done | **E9** — agent follow-ups + NL refinement overlay | Cost ceiling + degraded mode per product.md. |
 | Scaffold done | **E10** — golden-transcript eval suite | ≥90% no-fallback gate; dual-generator rule. |
 | Post-MVP | **A0** — 5 manual FDE sessions | Demand validation and question-tree tuning, not an MVP blocker. |
 
-**v0.2 exit = the v0 bar, verbatim from product.md:** connect HubSpot sandbox
-→ interview ≤10 min → working custom app with the judgment taxonomy running
-(≥1 view + ≥1 safe action; writes demoed on Gmail), zero code edits; same loop
-repeats on Gmail without engine-core changes. Due the same day the bar is hit:
-target-user #1 named + a pricing hypothesis (CEO-review deadline — undated
-"revisit later" is not allowed to survive into v0.3).
+**Current v0.2 exit:** two materially different credential-free fixtures run
+through the same compiler, renderer, and preview/confirm mock-action runtime;
+one structured request or bounded interview deterministically recompiles a
+persistent AppSpec. Optional live-app proof uses a Composio-managed connection
+without adding vendor-specific auth or transport code.
 
-Deliberately NOT in v0.2 (unchanged from the locked scope): E7 retro +
-connector-#3 go/no-go (runs after the bar, when the HubSpot number is real);
-connectors #3+; cross-vendor joins; embedded surfaces; multi-user token
-encryption. Standing queue item kept: /design-consultation (brand + DESIGN.md,
-open since 06-30) should land before E8's UI work starts — it is the only
-gstack-flagged item that blocks v0.2 quality rather than polish.
+Deliberately NOT in v0.2: direct vendor authentication/API clients, cross-vendor
+joins, embedded vendor surfaces, production writes, and multi-user token
+storage. New real-app coverage expands as tested Composio recipes.
 
 Watch items carried into v0.2: post-generation edit rate (instrument in E9's
 NL bar from day one); the flip trigger on the agent-surface decision; the
@@ -261,32 +235,34 @@ Gmail question tree is a real second authoring task inside E8, not free.
 
 ## Success criteria
 
-- HubSpot read-only dashboard live with spine core / planner / renderer
-  untouched (decision 4's proof bar).
-- Gmail recall gate green through every engine commit — the shipping product
-  never regresses for the sake of the abstraction.
-- Time-to-connector measured; target for a read-only connector: ≤ 2 weeks solo.
-- One NL instruction ("show my deals as a board by stage") renders a custom
-  HubSpot view through the same planner path Gmail uses.
+- End-to-end demo runs with no live-vendor credentials.
+- Two materially different fixture manifests use the same spine, compiler,
+  renderer, and action runtime without core changes.
+- One structured request or bounded interview compiles into a valid, persistent
+  `AppSpec`, and revising the intent recompiles it deterministically.
+- Registered mock actions support preview, validation, and an auditable result.
+- Existing vendor-domain fixtures may remain regression signals, but are not
+  connection implementations or connector-neutral MVP readiness gates.
 
 ## Risks
 
-- **Refactor churn on a shipping product.** Mitigation: strangler migration,
-  CI recall gate as tripwire, E2–E5 gated on green.
-- **Over-abstraction from N=1.** Mitigation: E1 spike before any extraction
-  (decision 3).
-- **Two half-products.** The Gmail app remains the user-facing product and
-  revenue story; engine milestones are internal until connector #2 proves.
-  Do not market "the engine" before it has two working connectors.
-- **HubSpot API depth** (associations, custom objects, property metadata).
-  Mitigation: v1 sticks to core objects only — contacts, companies, deals,
-  tasks, tickets.
+- **Platform abstraction without a clear user case.** Mitigation: keep the MVP
+  to one complete workflow and require two contract fixtures only as a portability
+  test, not as two separate products.
+- **Connector-agnostic in name only.** Mitigation: automated conformance tests
+  must prove the second fixture needs no spine, compiler, renderer, or action
+  runtime changes.
+- **Vendor coupling leaks into the core.** Mitigation: treat every direct vendor
+  client or authentication import from a neutral module as a boundary failure.
+- **Mock integration hides production complexity.** Accepted for this MVP;
+  Composio handles managed authorization, while tested normalization, rate
+  limits, production writes, and reconciliation remain explicit product work.
 
 ## NOT in scope (engine v1)
 
 - Selling the engine as an SDK to SaaS vendors — still the deferred pivot
   recorded in design.md, unchanged.
 - Free-form code-gen views (design.md Approach B).
-- Cross-vendor joins (one view over Gmail + HubSpot data) — later.
+- Cross-connector joins — later.
 - Embedded vendor surfaces (app cards / ZAF / Shopify app extensions).
-- Connectors #3+ before #2 meets the proof bar.
+- Choosing or launching a primary production connector.

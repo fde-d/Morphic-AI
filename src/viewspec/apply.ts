@@ -1,4 +1,4 @@
-import type { ClassifiedEmail } from "../spine/types.js";
+import { isValidDueDate, type ClassifiedEmail } from "../spine/types.js";
 import type { GroupBy, SortSpec, ViewFilter, ViewSpec } from "./types.js";
 
 // ============================================================================
@@ -48,7 +48,7 @@ export function applyViewSpec(
 
 function matchesFilter(e: ClassifiedEmail, f: ViewFilter, now: Date): boolean {
   const c = e.classification;
-  if (f.classes && !f.classes.includes(c.actionClass)) return false;
+  if (f.classes && !(f.classes as readonly string[]).includes(c.actionClass)) return false;
   // actionType is nullable on the spine (an email may have no specific type);
   // the manifest-derived catalog lists only the concrete types, so a null-typed
   // email never satisfies an actionTypes filter — same semantics as before E5.
@@ -56,8 +56,9 @@ function matchesFilter(e: ClassifiedEmail, f: ViewFilter, now: Date): boolean {
     return false;
   if (f.importance && !f.importance.includes(c.senderImportance)) return false;
   if (f.bands && !f.bands.includes(e.band)) return false;
-  if (f.hasDueDate !== undefined && f.hasDueDate !== (c.dueDate !== null)) return false;
-  if (f.dueWithinDays !== undefined) {
+  if (f.hasDueDate !== undefined && f.hasDueDate !== hasDueDate(c.dueDate)) return false;
+  if (f.overdue !== undefined && f.overdue !== isOverdue(c.dueDate, now)) return false;
+  if (f.dueWithinDays !== undefined && f.overdue !== true) {
     const days = daysUntil(c.dueDate, now);
     // Undated emails never satisfy a "due within N days" constraint.
     if (days === null || days < 0 || days > f.dueWithinDays) return false;
@@ -67,11 +68,25 @@ function matchesFilter(e: ClassifiedEmail, f: ViewFilter, now: Date): boolean {
 
 // Whole days from `now` to the due date; null when undated or unparseable.
 function daysUntil(dueISO: string | null, now: Date): number | null {
-  if (!dueISO) return null;
-  const t = Date.parse(dueISO);
-  if (Number.isNaN(t)) return null;
+  const t = dueTime(dueISO);
+  if (t === null) return null;
   const MS_PER_DAY = 86_400_000;
   return Math.floor((t - now.getTime()) / MS_PER_DAY);
+}
+
+function hasDueDate(dueISO: string | null): boolean {
+  return dueTime(dueISO) !== null;
+}
+
+function isOverdue(dueISO: string | null, now: Date): boolean {
+  const days = daysUntil(dueISO, now);
+  return days !== null && days < 0;
+}
+
+function dueTime(dueISO: string | null): number | null {
+  if (!dueISO || !isValidDueDate(dueISO)) return null;
+  const t = Date.parse(dueISO);
+  return Number.isNaN(t) ? null : t;
 }
 
 // ----------------------------------------------------------------------------
@@ -133,8 +148,8 @@ function groupKey(e: ClassifiedEmail, by: GroupBy): [string, string] {
     case "band":
       return [e.band, BAND_LABEL[e.band] ?? e.band];
     case "dueDate": {
-      const day = c.dueDate ? c.dueDate.slice(0, 10) : "undated";
-      return [day, c.dueDate ? dayLabel(day) : "No date"];
+      const day = hasDueDate(c.dueDate) ? c.dueDate!.slice(0, 10) : "undated";
+      return [day, day === "undated" ? "No date" : dayLabel(day)];
     }
     default:
       return ["all", "All"];
@@ -189,8 +204,8 @@ function senderName(e: ClassifiedEmail): string {
 // Turn a date into a sortable number. Missing/invalid dates are pushed to the
 // end of the list for BOTH directions by flipping their sentinel with `dir`.
 function dateRank(iso: string | null, dir: "asc" | "desc"): number {
-  const t = iso ? Date.parse(iso) : NaN;
-  if (Number.isNaN(t)) return dir === "asc" ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  const t = dueTime(iso);
+  if (t === null) return dir === "asc" ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
   return t;
 }
 

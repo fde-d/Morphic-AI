@@ -22,7 +22,9 @@ due date.
 Rules:
 - Default scope is the action queue (needs_reply + needs_action). Only widen to
   fyi/ignore if the user clearly asks for "everything" / "all mail".
-- "deadline"/"due"/"overdue" in user speech means emails that HAVE a due date —
+- "overdue" / "past due" means emails with a due date before now. Set
+  filter.overdue=true, filter.hasDueDate=true, and sort by dueDate ascending.
+- "deadline"/"due" in user speech means emails that HAVE a due date —
   a form due Friday IS a deadline to the user. Set filter.hasDueDate=true and
   sort by dueDate ascending. Use filter.actionTypes=["deadline"] only when the
   user explicitly asks for the deadline action-type category itself.
@@ -66,6 +68,7 @@ const TOOL = {
           bands: { type: "array", items: { type: "string", enum: ["high", "medium", "low"] } },
           hasDueDate: { type: "boolean" },
           dueWithinDays: { type: "number", minimum: 0, maximum: 365 },
+          overdue: { type: "boolean" },
         },
       },
       sort: {

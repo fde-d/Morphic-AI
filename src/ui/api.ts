@@ -1,21 +1,12 @@
-import type { ClassifiedEmail } from "../spine/types.js";
-import { ViewSpec } from "../viewspec/types.js";
+import {
+  MvpActionPreview,
+  MvpBootstrap,
+  MvpConnectResponse,
+  MvpWorkspace,
+  type MvpFocus,
+  type MvpLayout,
+} from "../mvp/types.js";
 
-// Thin client for the spine API (src/server/server.ts), proxied at /api in dev.
-
-export interface EmailsResponse {
-  emails: ClassifiedEmail[];
-  cursor: string | null;
-  syncedAt: string | null;
-}
-
-export interface SyncResponse {
-  fetched: number;
-  added: number;
-  total: number;
-}
-
-// Raised on any non-2xx. status 401 means Gmail auth lapsed → prompt reconnect.
 export class ApiError extends Error {
   constructor(readonly status: number, message = `API error ${status}`) {
     super(message);
@@ -23,36 +14,6 @@ export class ApiError extends Error {
   }
 }
 
-export async function getEmails(): Promise<EmailsResponse> {
-  const res = await fetch("/api/emails");
-  if (!res.ok) throw new ApiError(res.status);
-  return (await res.json()) as EmailsResponse;
-}
-
-export async function postSync(): Promise<SyncResponse> {
-  const res = await fetch("/api/sync", { method: "POST" });
-  if (!res.ok) throw new ApiError(res.status);
-  return (await res.json()) as SyncResponse;
-}
-
-// Ask the server (LLM) to turn an instruction into a view-spec. Returns null
-// when the server couldn't build a view. zod re-validates the wire payload so a
-// bad response can't reach the renderer.
-export async function postViewSpec(instruction: string): Promise<ViewSpec | null> {
-  const res = await fetch("/api/viewspec", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ instruction }),
-  });
-  if (!res.ok) throw new ApiError(res.status);
-  const body = (await res.json()) as { spec: unknown };
-  if (body.spec == null) return null;
-  const parsed = ViewSpec.safeParse(body.spec);
-  return parsed.success ? parsed.data : null;
-}
-
-// The server's VAPID public key, or null when push isn't configured (T8) —
-// the UI hides the enable-notifications control in that case.
 export async function getPushKey(): Promise<string | null> {
   const res = await fetch("/api/push/key");
   if (!res.ok) throw new ApiError(res.status);
@@ -60,7 +21,6 @@ export async function getPushKey(): Promise<string | null> {
   return body.key;
 }
 
-// Register this browser for push (T8). `subscription` is PushSubscription.toJSON().
 export async function postPushSubscription(subscription: unknown): Promise<void> {
   const res = await fetch("/api/push/subscribe", {
     method: "POST",
@@ -70,23 +30,105 @@ export async function postPushSubscription(subscription: unknown): Promise<void>
   if (!res.ok) throw new ApiError(res.status);
 }
 
-export type ActionKind = "done" | "archive" | "snooze";
-
-export interface ActionResult {
-  kind: ActionKind;
-  id: string;
-  snoozedUntil?: string;
+export async function getMvpBootstrap(): Promise<MvpBootstrap> {
+  const res = await fetch("/api/mvp/bootstrap");
+  if (!res.ok) throw new ApiError(res.status);
+  return MvpBootstrap.parse(await res.json());
 }
 
-// Perform a write action on a queued email (T7). done/archive write back to
-// Gmail; snooze is spine-only. Throws ApiError on failure so the caller can roll
-// back its optimistic UI update.
-export async function postAction(id: string, kind: ActionKind, snoozeUntil?: string): Promise<ActionResult> {
-  const res = await fetch("/api/action", {
+export async function postMvpConnectorConnect(providerId: string): Promise<MvpConnectResponse> {
+  const value = await postConnectorMutation("connect", { providerId });
+  return MvpConnectResponse.parse(value);
+}
+
+export async function postMvpConnectorComplete(providerId: string): Promise<MvpBootstrap> {
+  return MvpBootstrap.parse(await postConnectorMutation("complete", { providerId }));
+}
+
+export async function postMvpConnectorCancel(providerId: string): Promise<MvpBootstrap> {
+  return MvpBootstrap.parse(await postConnectorMutation("cancel", { providerId }));
+}
+
+export async function postMvpConnectorSync(connectionId: string): Promise<MvpBootstrap> {
+  return MvpBootstrap.parse(await postConnectorMutation("sync", { connectionId }));
+}
+
+export async function postMvpConnectorDisconnect(connectionId: string): Promise<MvpBootstrap> {
+  return MvpBootstrap.parse(await postConnectorMutation("disconnect", { connectionId }));
+}
+
+export async function postMvpGenerate(input: {
+  sourceId: string;
+  goal: string;
+  focus: MvpFocus;
+  layout: MvpLayout;
+}): Promise<MvpWorkspace> {
+  const res = await fetch("/api/mvp/generate", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, kind, snoozeUntil }),
+    body: JSON.stringify({
+      sourceId: input.sourceId,
+      intent: { goal: input.goal, focus: input.focus, layout: input.layout },
+    }),
   });
   if (!res.ok) throw new ApiError(res.status);
-  return (await res.json()) as ActionResult;
+  const body = (await res.json()) as { workspace: unknown };
+  return MvpWorkspace.parse(body.workspace);
+}
+
+export async function postMvpActionPreview(
+  itemId: string,
+  actionName: string,
+): Promise<MvpActionPreview> {
+  const res = await fetch("/api/mvp/action/preview", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ itemId, actionName }),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+  const body = (await res.json()) as { preview: unknown };
+  return MvpActionPreview.parse(body.preview);
+}
+
+export async function postMvpActionExecute(
+  itemId: string,
+  actionName: string,
+): Promise<MvpWorkspace> {
+  const res = await fetch("/api/mvp/action/execute", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ itemId, actionName }),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+  const body = (await res.json()) as { workspace: unknown };
+  return MvpWorkspace.parse(body.workspace);
+}
+
+export async function postMvpReset(): Promise<MvpWorkspace> {
+  const res = await fetch("/api/mvp/reset", { method: "POST" });
+  if (!res.ok) throw new ApiError(res.status);
+  const body = (await res.json()) as { workspace: unknown };
+  return MvpWorkspace.parse(body.workspace);
+}
+
+async function postConnectorMutation(
+  action: "connect" | "complete" | "cancel" | "sync" | "disconnect",
+  body: unknown,
+): Promise<unknown> {
+  const res = await fetch(`/api/mvp/connectors/${action}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let message = `Connector ${action} failed`;
+    try {
+      const payload = (await res.json()) as { message?: unknown };
+      if (typeof payload.message === "string" && payload.message) message = payload.message;
+    } catch {
+      // Keep the safe generic message when the response is not JSON.
+    }
+    throw new ApiError(res.status, message);
+  }
+  return res.json();
 }

@@ -30,10 +30,10 @@ export default defineConfig({
       devOptions: { enabled: true, type: "module" },
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "Gmail Triage",
-        short_name: "Triage",
-        description: "Only the emails you owe a reply or action on.",
-        theme_color: "#1a73e8",
+        name: "Morphic",
+        short_name: "Morphic",
+        description: "Turn operating intent into a trusted, persistent workspace.",
+        theme_color: "#4f46e5",
         background_color: "#ffffff",
         display: "standalone",
         start_url: "/",
@@ -59,9 +59,9 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/ui/test-setup.ts"],
-    // Tool-owned state dirs can be permission-locked while a daemon runs; the
-    // crawler must never descend into them (scandir EPERM crashes collection).
-    // Local-DX only — these dirs don't exist in CI.
-    exclude: [...configDefaults.exclude, "**/.gstack/**", "**/.codex/**"],
+    // Tool-owned state can be permission-locked while a daemon runs; the
+    // crawler must never descend into it (scandir EPERM crashes collection).
+    // Local-DX only — this directory doesn't exist in CI.
+    exclude: [...configDefaults.exclude, "**/.codex/**"],
   },
 });

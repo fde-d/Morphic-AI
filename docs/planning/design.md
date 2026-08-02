@@ -1,5 +1,12 @@
 # Design: Malleable Gmail Inbox (AI action triage) — instance #1
 
+> **MVP scope update (founder, 2026-07-16):** this is archived Gmail
+> reference-app history, not the primary MVP architecture. The
+> connector-agnostic MVP source of truth is
+> [mvp-architecture.md](mvp-architecture.md). Gmail-shaped fixtures remain useful
+> regression evidence, but all real account access and authentication runs
+> through Composio. The former direct Google connection plan is superseded.
+
 > **PIVOT (2026-07-02):** the product is now **Morphic, the AI
 > Forward-Deployed Engineer** — see [product.md](product.md). This document
 > remains the plan for instance #1 (the Gmail inbox): its architecture,
@@ -96,15 +103,15 @@ pulls. Willingness-to-pay is unproven at every tier — validate before betting.
 ## Constraints
 
 - **Likely solo builder** — limited time and budget.
-- **Gmail API restricted scope.** The read + write scopes are restricted. Public
-  launch requires Google's OAuth verification + CASA security assessment (time +
-  possible cost). Unverified apps are capped (~100 users) — fine for the beachhead
-  cohort, a hard wall for growth. This gates distribution, not the build.
+- **Managed connector scope.** Gmail access is authorized through Composio.
+  Public launch depends on Composio production readiness, least-privilege toolkit
+  configuration, and reliable account revocation.
 - **Privacy / sensitivity.** Reading anyone's email (personal or `.edu`) is
   sensitive data; handle minimization, retention, and consent deliberately.
 - **LLM cost** of classifying every inbound email at scale.
-- **Google is platform + risk.** They can change API terms, rate-limit, or ship
-  this natively in Gmail.
+- **Source vendors remain platform risk.** They can change terms, rate-limit, or
+  ship the workflow natively; Composio isolates Morphic from direct auth/client
+  ownership but cannot remove vendor dependency.
 
 ## Premises (confirmed in session)
 
@@ -117,14 +124,15 @@ pulls. Willingness-to-pay is unproven at every tier — validate before betting.
    audience, Superhuman/Shortwave are now direct competitors too — edge is
    sharper action-detection + visible trust + the malleable view + a focused
    beachhead they ignore.
-4. Google is both platform and existential risk.
-5. Gmail-only is a deliberate product choice (tool-specific), not a market miss.
-   Outlook/M365 is a future expansion, not a v1 gap.
+4. The source vendor remains both platform and product risk.
+5. Gmail is a reference workflow, while the current MVP contract is
+   connector-neutral and all real apps enter through Composio.
 
 ## Approaches Considered
 
 ### Approach A: Constrained generative UI over a classified data spine (RECOMMENDED)
-- Read-only Gmail API (OAuth). Backend classifies each thread into
+- Read-only Gmail access through a Composio-managed account. The backend
+  classifies each thread into
   needs-reply / needs-action / FYI / ignore and extracts typed fields
   (deadline, sender role, ask). This is the fixed data spine.
 - Default view = the "to-reply / to-do" list. User's NL instruction maps to a
@@ -137,7 +145,7 @@ pulls. Willingness-to-pay is unproven at every tier — validate before betting.
   are independently testable.
 - Cons: customization is bounded to the schema's expressive range, not
   arbitrary; richer custom views need schema growth.
-- Reuses: Gmail API, Claude API (classification + view-spec generation),
+- Reuses: Composio connector transport, Claude API (classification + view-spec generation),
   standard component library.
 
 ### Approach B: Free-form agent code generation
@@ -163,12 +171,12 @@ founder rejected, and not the full code-gen security project.
 ## Open Questions
 
 1. **Read-only or send/draft in v1?** Recommend read-only: surface what needs a
-   reply, user replies in Gmail. Drafting replies is a strong v2 hook but adds a
-   write scope (more OAuth scrutiny).
+   reply, user replies in Gmail. Drafting replies is a strong v2 hook but should
+   ship only after its Composio-managed action path passes the safe-write gates.
 2. **Mobile-first or desktop-first?** Students live on mobile; the miss happens
    on the phone. Leaning mobile-first web (PWA) — confirm.
-3. **Google OAuth verification timeline/cost** for restricted scope — research
-   before committing to a public launch date.
+3. **Composio production readiness** — confirm hosted sign-in, toolkit coverage,
+   and managed-account limits before committing to a public launch date.
 4. **Classification engine:** pure LLM per email vs cheaper heuristic
    pre-filter + LLM on the ambiguous set (cost control).
 
@@ -185,17 +193,17 @@ founder rejected, and not the full code-gen security project.
 
 ## Distribution Plan
 
-- Web app (PWA), Google OAuth sign-in, Gmail API read-only scope.
-- First cohort: ship as an unverified OAuth app (~100-user cap) to a single
-  campus / friend group — enough to validate.
-- Before public launch: complete Google OAuth verification + CASA security
-  assessment for the restricted scope. Budget time and possibly money for this.
+- Web app (PWA) with Composio-hosted sign-in for every real connector.
+- First cohort: use Composio-managed connected accounts with a small campus /
+  friend group — enough to validate.
+- Before public launch: validate Composio production limits, connection status,
+  revocation, and safe-write behavior end to end.
 - Hosting: any standard web deploy (Vercel/Render/Fly). No app-store gate since
   it is a PWA.
 
 ## Dependencies
 
-- Google Cloud project + OAuth consent screen + Gmail API enablement.
+- Composio project and API key with the required managed toolkits enabled.
 - Claude API access for classification + view-spec generation.
 - An eval set of labeled Gmail emails (see The Assignment) to measure recall.
 
@@ -357,13 +365,14 @@ COVERAGE: 0/22 (greenfield)  |  Classifier: [→EVAL] mandatory suite vs frozen 
 
 Nothing reusable. Repo is the GitHub demo (`index.html` "hello", `@primer/css`,
 two Actions workflows). Greenfield — the plan builds fresh, rebuilds nothing.
-Reuse external built-ins, do not hand-roll: Gmail API client, Google OAuth lib,
-a PWA framework, Claude structured-output API, a scheduler for polling.
+Reuse external built-ins, do not hand-roll: Composio for connector
+authentication and transport, a PWA framework, Claude structured-output API,
+and the existing neutral sync boundary.
 
 ## Implementation Tasks
 
-- [x] **T1 (P1)** — ingest — Gmail OAuth (read+write scope) + poller behind an
-  `Ingest` interface; handle token expiry, 429 backoff, history-gap resync.
+- [x] **T1 (P1)** — ingest — vendor-neutral `Ingest` boundary with offline
+  Gmail-shaped regression fixtures. Real Gmail access is Composio-managed.
 - [x] **T2 (P1)** — eval — Build the eval harness + freeze a labeled corpus
   (200 now, grow to 500+); recall/precision report; CI recall gate.
 - [x] **T3 (P1)** — classify — Thread-level classifier (Claude structured output
@@ -378,11 +387,11 @@ a PWA framework, Claude structured-output API, a scheduler for polling.
 - [x] **T7 (P2)** — actions — Write actions (archive/snooze/done/draft) with
   optimistic UI + reconcile + visible errors.
 - [x] **T8 (P2)** — notify — Daily digest + push for high-confidence actions.
-- [ ] **T9 (P2)** — trust (PARTIAL — confidence % + tap-to-check landed in
-  204c897) — Per-item "why" explanation (quoted evidence +
-  confidence) in the UI.
-- [ ] **T10 (P3)** — compliance — Start Google OAuth verification + CASA
-  (write-scope) early; it gates public launch.
+- [x] **T9 (P2, done 2026-07-08)** — trust — Per-item "why" explanation
+  (non-empty quoted evidence + confidence text/percent) in the UI; borderline
+  items expose tap-to-check instead of pretending certainty.
+- [ ] **T10 (P3)** — production readiness — validate Composio account lifecycle,
+  least-privilege toolkit configuration, revocation, and safe-write audit gates.
 
 ## Worktree parallelization
 
@@ -474,7 +483,7 @@ accent (blue), flat, no decorative shadows, 44px touch targets. No DESIGN.md yet
 - Onboarding tour — the empty state + first-sync copy carry first-run; no forced
   walkthrough (depletes goodwill).
 
-## GSTACK REVIEW REPORT
+## REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |
 |--------|---------|-----|------|--------|----------|

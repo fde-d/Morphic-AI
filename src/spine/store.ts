@@ -29,6 +29,7 @@ export interface SpineStore {
   setSnooze(id: string, until: string): boolean;
   setCursor(cursor: string): void;
   markSynced(at?: string): void;
+  replace(snapshot: SpineSnapshot): void;
 }
 
 // In-memory store — the tested core. The file store is a thin persistence wrapper.
@@ -83,6 +84,13 @@ export class InMemorySpineStore implements SpineStore {
     this._syncedAt = at;
   }
 
+  replace(snapshot: SpineSnapshot): void {
+    this.byId.clear();
+    for (const e of snapshot.emails) this.byId.set(e.id, e);
+    this._cursor = snapshot.cursor;
+    this._syncedAt = snapshot.syncedAt;
+  }
+
   snapshot(): SpineSnapshot {
     return { emails: this.all(), cursor: this._cursor, syncedAt: this._syncedAt };
   }
@@ -131,6 +139,10 @@ export class JsonFileSpineStore implements SpineStore {
   }
   markSynced(at?: string): void {
     this.mem.markSynced(at);
+    this.save();
+  }
+  replace(snapshot: SpineSnapshot): void {
+    this.mem.replace(snapshot);
     this.save();
   }
 

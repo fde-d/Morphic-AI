@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMvpRuntime } from "../mvp/runtime.js";
 import type { MvpBootstrap } from "../mvp/types.js";
@@ -110,14 +110,14 @@ describe("connector-neutral App", () => {
   });
 
   it("generates the same product flow for the second fixture", async () => {
+    const user = userEvent.setup();
     render(<App />);
     await screen.findByText("Finish launch readiness checklist");
-    await userEvent.click(screen.getByRole("button", { name: /configure/i }));
-    await userEvent.click(screen.getByRole("button", { name: /requests sample/i }));
+    await user.click(screen.getByRole("button", { name: /configure/i }));
+    await user.click(screen.getByRole("button", { name: /requests sample/i }));
     const goal = screen.getByLabelText(/what should this workspace help you decide/i);
-    await userEvent.clear(goal);
-    await userEvent.type(goal, "Surface incoming requests that need a response");
-    await userEvent.click(screen.getByRole("button", { name: /generate workspace/i }));
+    fireEvent.change(goal, { target: { value: "Surface incoming requests that need a response" } });
+    await user.click(screen.getByRole("button", { name: /generate workspace/i }));
 
     expect(await screen.findByText("Payment failure affecting renewals")).toBeInTheDocument();
     expect(screen.getByText("Requests sample workspace")).toBeInTheDocument();
